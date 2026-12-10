@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Professional dark charcoal palette – no neon, no glitter -->
+    <color name="background">#FF1A1A1A</color>
+    <color name="surface">#FF2A2A2A</color>
+    <color name="surface_elevated">#FF333333</color>
+    <color name="primary_text">#FFFFFFFF</color>
+    <color name="secondary_text">#FFB0B0B0</color>
+    <color name="accent">#FF5C7CFA</color>
+    <color name="accent_muted">#FF4A5F9E</color>
+    <color name="divider">#FF3A3A3A</color>
+    <color name="status_ok">#FF6BCB77</color>
+    <color name="status_error">#FFE57373</color>
+    <color name="log_debug">#FF9E9E9E</color>
+    <color name="log_info">#FFE0E0E0</color>
+    <color name="log_warn">#FFFFB74D</color>
+    <color name="log_error">#FFEF5350</color>
+    <color name="button_bg">#FF3A3A3A</color>
+    <color name="button_text">#FFFFFFFF</color>
+</resources>
