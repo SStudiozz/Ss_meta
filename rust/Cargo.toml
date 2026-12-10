@@ -1,0 +1,19 @@
+[package]
+name = "ssmeta_native"
+version = "0.1.0"
+edition = "2021"
+description = "Minimal JNI bridge for SS_META Android prototype"
+license = "GPL-3.0-or-later"
+authors = ["SStudiozz"]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# Requires rustc 1.76+. On older toolchains pin an earlier jni version.
+jni = "0.21"
+
+[profile.release]
+lto = true
+opt-level = "s"
+strip = true
