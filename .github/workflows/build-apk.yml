@@ -22,9 +22,6 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
@@ -54,12 +51,18 @@ jobs:
           echo "Native libraries:"
           find app/src/main/jniLibs -name "*.so" -ls
 
-      - name: Ensure Gradle wrapper
+      - name: Install Gradle and create wrapper
         run: |
-          if [ ! -f gradlew ]; then
+          if [ ! -f gradlew ] || [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
+            curl -fsSL -o /tmp/gradle-8.5-bin.zip https://services.gradle.org/distributions/gradle-8.5-bin.zip
+            sudo unzip -q /tmp/gradle-8.5-bin.zip -d /opt
+            export PATH="/opt/gradle-8.5/bin:$PATH"
             gradle wrapper --gradle-version 8.5
           fi
           chmod +x gradlew
+
+      - name: Setup Gradle (caching)
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Build debug APK
         run: ./gradlew assembleDebug --stacktrace
