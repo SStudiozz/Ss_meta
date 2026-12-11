@@ -31,6 +31,8 @@
     <string name="section_diagnostics">Diagnostics</string>
     <string name="section_library_settings">Library</string>
     <string name="section_runtime">Runtime</string>
+    <string name="device_profile_label">Virtual headset profile</string>
+    <string name="device_profile_hint">Local compatibility profile only. This does not register a device with Meta or authenticate a Meta account.</string>
     <string name="section_privacy">Privacy</string>
     <string name="section_about">About</string>
 
