@@ -19,6 +19,9 @@ use once_cell::sync::Lazy;
 
 static ENGINE: Lazy<Mutex<Option<Engine>>> = Lazy::new(|| Mutex::new(None));
 
+/// Version from Cargo.toml, so runtime diagnostics cannot drift from the crate version.
+pub const VTA_VERSION: &str = env!("CARGO_PKG_VERSION");
+
 pub struct Engine {
     pub instance: Option<Instance>,
     pub session: Option<Session>,
@@ -32,7 +35,8 @@ impl Engine {
         let caps = RuntimeCapabilities::detect();
         let mut init_log = Vec::new();
         init_log.push(format!(
-            "VTA engine 0.2.0 init; graphics_pref={:?}; openxr_loader_runtime=false",
+            "VTA engine {} init; graphics_pref={:?}; openxr_loader_runtime=false",
+            VTA_VERSION,
             caps.preferred_graphics
         ));
         init_log.push(
@@ -100,8 +104,8 @@ impl Engine {
             .map(|s| format!("{:?}", s.state))
             .unwrap_or_else(|| "none".into());
         format!(
-            "vta=0.2.0 instance={} session={} frame_phase={:?} gfx={:?}",
-            inst, sess, self.frame.phase, self.capabilities.preferred_graphics
+            "vta={} instance={} session={} frame_phase={:?} gfx={:?}",
+            VTA_VERSION, inst, sess, self.frame.phase, self.capabilities.preferred_graphics
         )
     }
 }
