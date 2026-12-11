@@ -31,6 +31,7 @@ pub type XrSystemId = u64;
 
 pub const XR_SUCCESS: XrResult = 0;
 pub const XR_ERROR_VALIDATION_FAILURE: XrResult = -1;
+pub const XR_ERROR_SIZE_INSUFFICIENT: XrResult = -11;
 pub const XR_ERROR_INITIALIZATION_FAILED: XrResult = -6;
 pub const XR_ERROR_API_VERSION_UNSUPPORTED: XrResult = -4;
 pub const XR_ERROR_FUNCTION_UNSUPPORTED: XrResult = -7;
@@ -41,6 +42,8 @@ pub const XR_ERROR_FORM_FACTOR_UNSUPPORTED: XrResult = -34;
 pub const XR_ERROR_API_LAYER_NOT_PRESENT: XrResult = -36;
 pub const XR_ERROR_NAME_INVALID: XrResult = -45;
 
+pub const XR_TYPE_API_LAYER_PROPERTIES: XrStructureType = 1;
+pub const XR_TYPE_EXTENSION_PROPERTIES: XrStructureType = 2;
 pub const XR_TYPE_INSTANCE_CREATE_INFO: XrStructureType = 3;
 pub const XR_TYPE_SYSTEM_GET_INFO: XrStructureType = 4;
 pub const XR_TYPE_SYSTEM_PROPERTIES: XrStructureType = 5;
@@ -48,6 +51,9 @@ pub const XR_TYPE_SYSTEM_PROPERTIES: XrStructureType = 5;
 pub const XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY: XrFormFactor = 1;
 pub const XR_FORM_FACTOR_HANDHELD_DISPLAY: XrFormFactor = 2;
 
+pub const XR_MAX_API_LAYER_NAME_SIZE: usize = 256;
+pub const XR_MAX_API_LAYER_DESCRIPTION_SIZE: usize = 256;
+pub const XR_MAX_EXTENSION_NAME_SIZE: usize = 128;
 pub const XR_MAX_APPLICATION_NAME_SIZE: usize = 128;
 pub const XR_MAX_ENGINE_NAME_SIZE: usize = 128;
 pub const XR_MAX_SYSTEM_NAME_SIZE: usize = 256;
@@ -63,6 +69,26 @@ pub struct XrInstance_T {
 }
 
 pub type XrInstance = *mut XrInstance_T;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct XrExtensionProperties {
+    pub type_: XrStructureType,
+    pub next: *mut c_void,
+    pub extension_name: [c_char; XR_MAX_EXTENSION_NAME_SIZE],
+    pub extension_version: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct XrApiLayerProperties {
+    pub type_: XrStructureType,
+    pub next: *mut c_void,
+    pub layer_name: [c_char; XR_MAX_API_LAYER_NAME_SIZE],
+    pub spec_version: XrVersion,
+    pub layer_version: u32,
+    pub description: [c_char; XR_MAX_API_LAYER_DESCRIPTION_SIZE],
+}
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -170,6 +196,11 @@ pub struct XrNegotiateRuntimeRequest {
     pub get_instance_proc_addr: PfnXrGetInstanceProcAddr,
 }
 
+type PfnXrEnumerateInstanceExtensionProperties = unsafe extern "system" fn(
+    *const c_char, u32, *mut u32, *mut XrExtensionProperties,
+) -> XrResult;
+type PfnXrEnumerateApiLayerProperties =
+    unsafe extern "system" fn(u32, *mut u32, *mut XrApiLayerProperties) -> XrResult;
 type PfnXrCreateInstance =
     unsafe extern "system" fn(*const XrInstanceCreateInfo, *mut XrInstance) -> XrResult;
 type PfnXrDestroyInstance = unsafe extern "system" fn(XrInstance) -> XrResult;
@@ -259,6 +290,43 @@ pub unsafe extern "system" fn xrNegotiateLoaderRuntimeInterface(
     request.runtime_interface_version = XR_CURRENT_LOADER_RUNTIME_VERSION;
     request.runtime_api_version = XR_API_VERSION_1_0_0;
     request.get_instance_proc_addr = xrGetInstanceProcAddr;
+    XR_SUCCESS
+}
+
+/// Enumerates optional instance extensions. SS_META advertises none until an
+/// extension is implemented end-to-end.
+#[no_mangle]
+pub unsafe extern "system" fn xrEnumerateInstanceExtensionProperties(
+    layer_name: *const c_char,
+    property_capacity_input: u32,
+    property_count_output: *mut u32,
+    properties: *mut XrExtensionProperties,
+) -> XrResult {
+    if property_count_output.is_null() { return XR_ERROR_VALIDATION_FAILURE; }
+    *property_count_output = 0;
+    if !layer_name.is_null() {
+        if !CStr::from_ptr(layer_name).to_bytes().is_empty() {
+            return XR_ERROR_API_LAYER_NOT_PRESENT;
+        }
+    }
+    if property_capacity_input > 0 && properties.is_null() {
+        return XR_ERROR_VALIDATION_FAILURE;
+    }
+    XR_SUCCESS
+}
+
+/// Enumerates API layers. SS_META currently exposes no optional API layers.
+#[no_mangle]
+pub unsafe extern "system" fn xrEnumerateApiLayerProperties(
+    property_capacity_input: u32,
+    property_count_output: *mut u32,
+    properties: *mut XrApiLayerProperties,
+) -> XrResult {
+    if property_count_output.is_null() { return XR_ERROR_VALIDATION_FAILURE; }
+    *property_count_output = 0;
+    if property_capacity_input > 0 && properties.is_null() {
+        return XR_ERROR_VALIDATION_FAILURE;
+    }
     XR_SUCCESS
 }
 
@@ -427,11 +495,21 @@ pub unsafe extern "system" fn xrGetInstanceProcAddr(
     let command = CStr::from_ptr(name).to_bytes();
     // OpenXR permits a null instance only for global initialization functions.
     // This subset implements xrCreateInstance but not instance enumeration.
-    if instance.is_null() && command != b"xrCreateInstance" {
+    if instance.is_null()
+        && command != b"xrCreateInstance"
+        && command != b"xrEnumerateInstanceExtensionProperties"
+        && command != b"xrEnumerateApiLayerProperties"
+    {
         return XR_ERROR_HANDLE_INVALID;
     }
     let function = match command {
         b"xrGetInstanceProcAddr" => make_proc(xrGetInstanceProcAddr as PfnXrGetInstanceProcAddr),
+        b"xrEnumerateInstanceExtensionProperties" => make_proc(
+            xrEnumerateInstanceExtensionProperties as PfnXrEnumerateInstanceExtensionProperties,
+        ),
+        b"xrEnumerateApiLayerProperties" => make_proc(
+            xrEnumerateApiLayerProperties as PfnXrEnumerateApiLayerProperties,
+        ),
         b"xrCreateInstance" => make_proc(xrCreateInstance as PfnXrCreateInstance),
         b"xrDestroyInstance" => make_proc(xrDestroyInstance as PfnXrDestroyInstance),
         b"xrGetSystem" => make_proc(xrGetSystem as PfnXrGetSystem),
@@ -470,6 +548,34 @@ mod tests {
             enabled_api_layer_names: ptr::null(),
             enabled_extension_count: 0,
             enabled_extension_names: ptr::null(),
+        }
+    }
+
+    #[test]
+    fn global_enumeration_reports_no_unimplemented_extensions_or_layers() {
+        unsafe {
+            let mut extension_count = 99;
+            assert_eq!(xrEnumerateInstanceExtensionProperties(ptr::null(), 0, &mut extension_count, ptr::null_mut()), XR_SUCCESS);
+            assert_eq!(extension_count, 0);
+            let mut layer_count = 99;
+            assert_eq!(xrEnumerateApiLayerProperties(0, &mut layer_count, ptr::null_mut()), XR_SUCCESS);
+            assert_eq!(layer_count, 0);
+            assert_eq!(xrEnumerateApiLayerProperties(1, &mut layer_count, ptr::null_mut()), XR_ERROR_VALIDATION_FAILURE);
+            assert_eq!(xrEnumerateInstanceExtensionProperties(ptr::null(), 1, &mut extension_count, ptr::null_mut()), XR_ERROR_VALIDATION_FAILURE);
+            let missing = std::ffi::CString::new("not-a-layer").unwrap();
+            assert_eq!(xrEnumerateInstanceExtensionProperties(missing.as_ptr(), 0, &mut extension_count, ptr::null_mut()), XR_ERROR_API_LAYER_NOT_PRESENT);
+        }
+    }
+
+    #[test]
+    fn openxr_global_commands_are_resolvable_without_an_instance() {
+        unsafe {
+            for command in ["xrCreateInstance", "xrEnumerateInstanceExtensionProperties", "xrEnumerateApiLayerProperties"] {
+                let name = std::ffi::CString::new(command).unwrap();
+                let mut function: PfnXrVoidFunction = None;
+                assert_eq!(xrGetInstanceProcAddr(ptr::null_mut(), name.as_ptr(), &mut function), XR_SUCCESS);
+                assert!(function.is_some());
+            }
         }
     }
 
