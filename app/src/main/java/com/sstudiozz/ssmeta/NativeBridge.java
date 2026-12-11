@@ -31,6 +31,16 @@ public final class NativeBridge {
         try { return nativeGetVersion(); } catch (Throwable t) { return "error"; }
     }
 
+    public static String getDeviceIdentity() {
+        if (!libraryLoaded) return "library_not_loaded";
+        try { return nativeGetDeviceIdentity(); } catch (Throwable t) { return "error"; }
+    }
+
+    public static String setDeviceProfile(String profileId) {
+        if (!libraryLoaded) return "library_not_loaded";
+        try { return nativeSetDeviceProfile(profileId); } catch (Throwable t) { return "error: " + t.getMessage(); }
+    }
+
     public static String getNativeStatus() {
         if (!libraryLoaded) return "library_not_loaded";
         try { return nativeGetStatus(); } catch (Throwable t) { return "error"; }
@@ -135,6 +145,8 @@ public final class NativeBridge {
 
     private static native String nativeGetVersion();
     private static native String nativeGetStatus();
+    private static native String nativeGetDeviceIdentity();
+    private static native String nativeSetDeviceProfile(String profileId);
     private static native String nativeEngineInit();
     private static native void nativeEngineShutdown();
     private static native String nativeBeginSession();
