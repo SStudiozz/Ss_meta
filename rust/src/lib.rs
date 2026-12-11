@@ -5,6 +5,7 @@ pub mod graphics;
 pub mod input;
 pub mod meta;
 pub mod openxr_bridge;
+pub mod openxr_abi;
 pub mod runtime;
 
 #[cfg(target_os = "android")]
