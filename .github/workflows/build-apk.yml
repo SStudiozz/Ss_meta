@@ -8,6 +8,17 @@ on:
   workflow_dispatch:
 
 jobs:
+  rust-tests:
+    name: Rust unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Run native engine and OpenXR ABI tests
+        run: cargo test --manifest-path rust/Cargo.toml
+
   build:
     name: Build debug APK
     runs-on: ubuntu-latest
