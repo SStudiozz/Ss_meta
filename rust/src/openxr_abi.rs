@@ -1,0 +1,462 @@
+//! Minimal OpenXR 1.0 C ABI surface for SS_META.
+//!
+//! This implements instance creation/destruction and the core system query
+//! commands using Khronos OpenXR 1.0 structure layouts. It is an app-local ABI
+//! prototype: it is NOT yet a loader-discoverable OpenXR runtime. In particular,
+//! the graphics limits are zero because no working Android compositor/swapchain
+//! path is connected, and tracking is not advertised until the sensor path is
+//! implemented end-to-end.
+//!
+//! The structure field order, sizes and enum values here match the Khronos
+//! OpenXR-SDK public header. Keep additions synchronized with that header.
+
+use once_cell::sync::Lazy;
+use std::collections::HashMap;
+use std::ffi::{c_char, c_void, CStr};
+use std::mem::{size_of, transmute_copy};
+use std::ptr;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
+
+use crate::meta::VirtualDeviceIdentity;
+use crate::runtime::with_engine;
+
+pub type XrResult = i32;
+pub type XrStructureType = i32;
+pub type XrFormFactor = i32;
+pub type XrBool32 = u32;
+pub type XrFlags64 = u64;
+pub type XrVersion = u64;
+pub type XrSystemId = u64;
+
+pub const XR_SUCCESS: XrResult = 0;
+pub const XR_ERROR_VALIDATION_FAILURE: XrResult = -1;
+pub const XR_ERROR_API_VERSION_UNSUPPORTED: XrResult = -4;
+pub const XR_ERROR_FUNCTION_UNSUPPORTED: XrResult = -7;
+pub const XR_ERROR_EXTENSION_NOT_PRESENT: XrResult = -9;
+pub const XR_ERROR_HANDLE_INVALID: XrResult = -12;
+pub const XR_ERROR_SYSTEM_INVALID: XrResult = -18;
+pub const XR_ERROR_FORM_FACTOR_UNSUPPORTED: XrResult = -34;
+pub const XR_ERROR_API_LAYER_NOT_PRESENT: XrResult = -36;
+pub const XR_ERROR_NAME_INVALID: XrResult = -45;
+
+pub const XR_TYPE_INSTANCE_CREATE_INFO: XrStructureType = 3;
+pub const XR_TYPE_SYSTEM_GET_INFO: XrStructureType = 4;
+pub const XR_TYPE_SYSTEM_PROPERTIES: XrStructureType = 5;
+
+pub const XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY: XrFormFactor = 1;
+pub const XR_FORM_FACTOR_HANDHELD_DISPLAY: XrFormFactor = 2;
+
+pub const XR_MAX_APPLICATION_NAME_SIZE: usize = 128;
+pub const XR_MAX_ENGINE_NAME_SIZE: usize = 128;
+pub const XR_MAX_SYSTEM_NAME_SIZE: usize = 256;
+
+const XR_API_VERSION_1_0_0: XrVersion = (1u64 << 48);
+const XR_NULL_SYSTEM_ID: XrSystemId = 0;
+const HANDLE_TOKEN_SEED: u64 = 0x5353_4d45_5441_0001;
+
+#[allow(non_camel_case_types)]
+#[repr(C)]
+pub struct XrInstance_T {
+    _opaque: [u8; 0],
+}
+
+pub type XrInstance = *mut XrInstance_T;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct XrApplicationInfo {
+    pub application_name: [c_char; XR_MAX_APPLICATION_NAME_SIZE],
+    pub application_version: u32,
+    pub engine_name: [c_char; XR_MAX_ENGINE_NAME_SIZE],
+    pub engine_version: u32,
+    pub api_version: XrVersion,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct XrInstanceCreateInfo {
+    pub type_: XrStructureType,
+    pub next: *const c_void,
+    pub create_flags: XrFlags64,
+    pub application_info: XrApplicationInfo,
+    pub enabled_api_layer_count: u32,
+    pub enabled_api_layer_names: *const *const c_char,
+    pub enabled_extension_count: u32,
+    pub enabled_extension_names: *const *const c_char,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct XrSystemGetInfo {
+    pub type_: XrStructureType,
+    pub next: *const c_void,
+    pub form_factor: XrFormFactor,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub struct XrSystemGraphicsProperties {
+    pub max_swapchain_image_height: u32,
+    pub max_swapchain_image_width: u32,
+    pub max_layer_count: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub struct XrSystemTrackingProperties {
+    pub orientation_tracking: XrBool32,
+    pub position_tracking: XrBool32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct XrSystemProperties {
+    pub type_: XrStructureType,
+    pub next: *mut c_void,
+    pub system_id: XrSystemId,
+    pub vendor_id: u32,
+    pub system_name: [c_char; XR_MAX_SYSTEM_NAME_SIZE],
+    pub graphics_properties: XrSystemGraphicsProperties,
+    pub tracking_properties: XrSystemTrackingProperties,
+}
+
+impl Default for XrSystemProperties {
+    fn default() -> Self {
+        Self {
+            type_: XR_TYPE_SYSTEM_PROPERTIES,
+            next: ptr::null_mut(),
+            system_id: XR_NULL_SYSTEM_ID,
+            vendor_id: 0,
+            system_name: [0; XR_MAX_SYSTEM_NAME_SIZE],
+            graphics_properties: XrSystemGraphicsProperties::default(),
+            tracking_properties: XrSystemTrackingProperties::default(),
+        }
+    }
+}
+
+pub type PfnXrVoidFunction = Option<unsafe extern "system" fn()>;
+
+struct HandleStorage {
+    _token: u64,
+}
+
+struct InstanceContext {
+    _storage: Box<HandleStorage>,
+    system_id: XrSystemId,
+    identity: VirtualDeviceIdentity,
+}
+
+static NEXT_SYSTEM_ID: AtomicU64 = AtomicU64::new(1);
+static NEXT_HANDLE_TOKEN: AtomicU64 = AtomicU64::new(HANDLE_TOKEN_SEED);
+static INSTANCES: Lazy<Mutex<HashMap<usize, InstanceContext>>> =
+    Lazy::new(|| Mutex::new(HashMap::new()));
+
+fn instances() -> std::sync::MutexGuard<'static, HashMap<usize, InstanceContext>> {
+    INSTANCES.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn copy_c_string<const N: usize>(destination: &mut [c_char; N], value: &str) {
+    destination.fill(0);
+    for (index, byte) in value.as_bytes().iter().take(N.saturating_sub(1)).enumerate() {
+        destination[index] = *byte as c_char;
+    }
+}
+
+fn valid_fixed_string(value: &[c_char]) -> bool {
+    value.iter().any(|byte| *byte == 0) && value.first().copied().unwrap_or(0) != 0
+}
+
+fn make_proc<T: Copy>(function: T) -> PfnXrVoidFunction {
+    assert_eq!(size_of::<T>(), size_of::<PfnXrVoidFunction>());
+    // OpenXR's PFN_xrVoidFunction is a generic function pointer. All returned
+    // values here are actual function pointers with the platform OpenXR ABI.
+    unsafe { transmute_copy(&function) }
+}
+
+fn valid_instance(instance: XrInstance) -> bool {
+    !instance.is_null() && instances().contains_key(&(instance as usize))
+}
+
+/// Creates an app-local VTA instance. Supports OpenXR API 1.0.0 and no optional
+/// API layers or extensions yet.
+#[no_mangle]
+pub unsafe extern "system" fn xrCreateInstance(
+    create_info: *const XrInstanceCreateInfo,
+    instance_out: *mut XrInstance,
+) -> XrResult {
+    if create_info.is_null() || instance_out.is_null() {
+        return XR_ERROR_VALIDATION_FAILURE;
+    }
+    *instance_out = ptr::null_mut();
+
+    let info = &*create_info;
+    if info.type_ != XR_TYPE_INSTANCE_CREATE_INFO
+        || !info.next.is_null()
+        || info.create_flags != 0
+        || !valid_fixed_string(&info.application_info.application_name)
+    {
+        return XR_ERROR_VALIDATION_FAILURE;
+    }
+    if info.application_info.api_version == 0
+        || info.application_info.api_version > XR_API_VERSION_1_0_0
+    {
+        return XR_ERROR_API_VERSION_UNSUPPORTED;
+    }
+    if info.enabled_api_layer_count > 0 {
+        if info.enabled_api_layer_names.is_null() {
+            return XR_ERROR_VALIDATION_FAILURE;
+        }
+        return XR_ERROR_API_LAYER_NOT_PRESENT;
+    }
+    if info.enabled_extension_count > 0 {
+        if info.enabled_extension_names.is_null() {
+            return XR_ERROR_VALIDATION_FAILURE;
+        }
+        return XR_ERROR_EXTENSION_NOT_PRESENT;
+    }
+
+    let identity = with_engine(|engine| engine.device_identity.clone());
+    let system_id = NEXT_SYSTEM_ID.fetch_add(1, Ordering::Relaxed);
+    if system_id == XR_NULL_SYSTEM_ID {
+        return XR_ERROR_VALIDATION_FAILURE;
+    }
+
+    let storage = Box::new(HandleStorage {
+        _token: NEXT_HANDLE_TOKEN.fetch_add(1, Ordering::Relaxed),
+    });
+    let handle = (&*storage as *const HandleStorage).cast_mut().cast::<XrInstance_T>();
+    let mut registry = instances();
+    registry.insert(
+        handle as usize,
+        InstanceContext {
+            _storage: storage,
+            system_id,
+            identity,
+        },
+    );
+    *instance_out = handle;
+    XR_SUCCESS
+}
+
+/// Destroys an instance handle created by xrCreateInstance.
+#[no_mangle]
+pub unsafe extern "system" fn xrDestroyInstance(instance: XrInstance) -> XrResult {
+    if instance.is_null() {
+        return XR_ERROR_HANDLE_INVALID;
+    }
+    if instances().remove(&(instance as usize)).is_some() {
+        XR_SUCCESS
+    } else {
+        XR_ERROR_HANDLE_INVALID
+    }
+}
+
+/// Returns the local HMD system identifier for a valid instance.
+#[no_mangle]
+pub unsafe extern "system" fn xrGetSystem(
+    instance: XrInstance,
+    get_info: *const XrSystemGetInfo,
+    system_id_out: *mut XrSystemId,
+) -> XrResult {
+    if get_info.is_null() || system_id_out.is_null() {
+        return XR_ERROR_VALIDATION_FAILURE;
+    }
+    *system_id_out = XR_NULL_SYSTEM_ID;
+    if instance.is_null() {
+        return XR_ERROR_HANDLE_INVALID;
+    }
+
+    let info = &*get_info;
+    if info.type_ != XR_TYPE_SYSTEM_GET_INFO || !info.next.is_null() {
+        return XR_ERROR_VALIDATION_FAILURE;
+    }
+    if info.form_factor != XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY {
+        return XR_ERROR_FORM_FACTOR_UNSUPPORTED;
+    }
+
+    let registry = instances();
+    match registry.get(&(instance as usize)) {
+        Some(context) => {
+            *system_id_out = context.system_id;
+            XR_SUCCESS
+        }
+        None => XR_ERROR_HANDLE_INVALID,
+    }
+}
+
+/// Returns properties for the system identifier obtained from this instance.
+/// Graphics and tracking limits remain zero until those paths are implemented;
+/// the function deliberately does not invent compositor or sensor capability.
+#[no_mangle]
+pub unsafe extern "system" fn xrGetSystemProperties(
+    instance: XrInstance,
+    system_id: XrSystemId,
+    properties: *mut XrSystemProperties,
+) -> XrResult {
+    if properties.is_null() {
+        return XR_ERROR_VALIDATION_FAILURE;
+    }
+    if instance.is_null() {
+        return XR_ERROR_HANDLE_INVALID;
+    }
+
+    let output = &mut *properties;
+    if output.type_ != XR_TYPE_SYSTEM_PROPERTIES || !output.next.is_null() {
+        return XR_ERROR_VALIDATION_FAILURE;
+    }
+
+    let registry = instances();
+    let context = match registry.get(&(instance as usize)) {
+        Some(context) => context,
+        None => return XR_ERROR_HANDLE_INVALID,
+    };
+    if system_id == XR_NULL_SYSTEM_ID || context.system_id != system_id {
+        return XR_ERROR_SYSTEM_INVALID;
+    }
+
+    output.system_id = context.system_id;
+    // 0 means SS_META has not assigned or claimed an OpenXR vendor identifier.
+    output.vendor_id = 0;
+    copy_c_string(&mut output.system_name, &context.identity.system_name);
+    output.graphics_properties = XrSystemGraphicsProperties::default();
+    output.tracking_properties = XrSystemTrackingProperties::default();
+    XR_SUCCESS
+}
+
+/// Resolves the subset of core commands exported by this app-local ABI.
+#[no_mangle]
+pub unsafe extern "system" fn xrGetInstanceProcAddr(
+    instance: XrInstance,
+    name: *const c_char,
+    function_out: *mut PfnXrVoidFunction,
+) -> XrResult {
+    if name.is_null() || function_out.is_null() {
+        return XR_ERROR_VALIDATION_FAILURE;
+    }
+    *function_out = None;
+    if !instance.is_null() && !valid_instance(instance) {
+        return XR_ERROR_HANDLE_INVALID;
+    }
+
+    let command = CStr::from_ptr(name).to_bytes();
+    let function = match command {
+        b"xrGetInstanceProcAddr" => make_proc(xrGetInstanceProcAddr as unsafe extern "system" fn(_, _, _) -> _),
+        b"xrCreateInstance" => make_proc(xrCreateInstance as unsafe extern "system" fn(_, _) -> _),
+        b"xrDestroyInstance" => make_proc(xrDestroyInstance as unsafe extern "system" fn(_) -> _),
+        b"xrGetSystem" => make_proc(xrGetSystem as unsafe extern "system" fn(_, _, _) -> _),
+        b"xrGetSystemProperties" => make_proc(xrGetSystemProperties as unsafe extern "system" fn(_, _, _) -> _),
+        _ => return XR_ERROR_FUNCTION_UNSUPPORTED,
+    };
+    *function_out = function;
+    XR_SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fixed<const N: usize>(text: &str) -> [c_char; N] {
+        let mut bytes = [0; N];
+        for (index, byte) in text.as_bytes().iter().take(N - 1).enumerate() {
+            bytes[index] = *byte as c_char;
+        }
+        bytes
+    }
+
+    fn create_info() -> XrInstanceCreateInfo {
+        XrInstanceCreateInfo {
+            type_: XR_TYPE_INSTANCE_CREATE_INFO,
+            next: ptr::null(),
+            create_flags: 0,
+            application_info: XrApplicationInfo {
+                application_name: fixed("SS_META ABI test"),
+                application_version: 1,
+                engine_name: fixed("VTA"),
+                engine_version: 1,
+                api_version: XR_API_VERSION_1_0_0,
+            },
+            enabled_api_layer_count: 0,
+            enabled_api_layer_names: ptr::null(),
+            enabled_extension_count: 0,
+            enabled_extension_names: ptr::null(),
+        }
+    }
+
+    #[test]
+    fn openxr_core_system_query_uses_c_layout_and_validates_handles() {
+        assert_eq!(size_of::<XrSystemGetInfo>(), 24);
+        assert_eq!(size_of::<XrSystemGraphicsProperties>(), 12);
+        assert_eq!(size_of::<XrSystemTrackingProperties>(), 8);
+        assert_eq!(XR_MAX_SYSTEM_NAME_SIZE, 256);
+
+        let create = create_info();
+        let mut instance = ptr::null_mut();
+        unsafe {
+            assert_eq!(xrCreateInstance(&create, &mut instance), XR_SUCCESS);
+            assert!(!instance.is_null());
+
+            let get_info = XrSystemGetInfo {
+                type_: XR_TYPE_SYSTEM_GET_INFO,
+                next: ptr::null(),
+                form_factor: XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY,
+            };
+            let mut system_id = XR_NULL_SYSTEM_ID;
+            assert_eq!(xrGetSystem(instance, &get_info, &mut system_id), XR_SUCCESS);
+            assert_ne!(system_id, XR_NULL_SYSTEM_ID);
+
+            let mut properties = XrSystemProperties::default();
+            assert_eq!(
+                xrGetSystemProperties(instance, system_id, &mut properties),
+                XR_SUCCESS
+            );
+            assert_eq!(properties.system_id, system_id);
+            assert_eq!(
+                CStr::from_ptr(properties.system_name.as_ptr()).to_str().unwrap(),
+                "Meta Quest 2"
+            );
+            assert_eq!(properties.vendor_id, 0);
+            assert_eq!(properties.graphics_properties.max_layer_count, 0);
+            assert_eq!(properties.tracking_properties.orientation_tracking, 0);
+            assert_eq!(
+                xrGetSystemProperties(instance, system_id.wrapping_add(99), &mut properties),
+                XR_ERROR_SYSTEM_INVALID
+            );
+
+            let handheld = XrSystemGetInfo {
+                type_: XR_TYPE_SYSTEM_GET_INFO,
+                next: ptr::null(),
+                form_factor: XR_FORM_FACTOR_HANDHELD_DISPLAY,
+            };
+            assert_eq!(
+                xrGetSystem(instance, &handheld, &mut system_id),
+                XR_ERROR_FORM_FACTOR_UNSUPPORTED
+            );
+
+            assert_eq!(xrDestroyInstance(instance), XR_SUCCESS);
+            assert_eq!(xrDestroyInstance(instance), XR_ERROR_HANDLE_INVALID);
+            assert_eq!(xrGetSystem(instance, &get_info, &mut system_id), XR_ERROR_HANDLE_INVALID);
+        }
+    }
+
+    #[test]
+    fn openxr_instance_creation_rejects_unsupported_extensions_and_bad_struct_types() {
+        let mut create = create_info();
+        let mut instance = ptr::null_mut();
+        unsafe {
+            create.type_ = XR_TYPE_SYSTEM_GET_INFO;
+            assert_eq!(
+                xrCreateInstance(&create, &mut instance),
+                XR_ERROR_VALIDATION_FAILURE
+            );
+
+            create = create_info();
+            create.enabled_extension_count = 1;
+            create.enabled_extension_names = 1usize as *const *const c_char;
+            assert_eq!(
+                xrCreateInstance(&create, &mut instance),
+                XR_ERROR_EXTENSION_NOT_PRESENT
+            );
+        }
+    }
+}
