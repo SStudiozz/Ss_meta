@@ -24,132 +24,89 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="20dp">
+            android:paddingBottom="24dp">
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/section_appearance"
-                android:textColor="@color/secondary_text"
-                android:textSize="12sp"
-                android:textAllCaps="true"
-                android:letterSpacing="0.08"
-                android:layout_marginBottom="8dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:background="@color/surface"
-                android:padding="16dp"
-                android:layout_marginBottom="20dp">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/theme_label"
-                    android:textColor="@color/primary_text"
-                    android:textSize="15sp"
-                    android:layout_marginBottom="6dp" />
-
-                <Spinner
-                    android:id="@+id/spinner_theme"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="@color/surface_elevated"
-                    android:padding="8dp" />
+            <TextView style="@style/SsMeta.SectionHeader" android:text="@string/section_logging" />
+            <LinearLayout style="@style/SsMeta.SettingsBlock">
+                <TextView style="@style/SsMeta.SettingsLabel" android:text="@string/log_level_label" />
+                <Spinner android:id="@+id/spinner_log_level" style="@style/SsMeta.SettingsSpinner" />
+                <View style="@style/SsMeta.Divider" />
+                <LinearLayout style="@style/SsMeta.SwitchRow">
+                    <TextView style="@style/SsMeta.SwitchLabel" android:text="@string/log_to_file_label" android:layout_weight="1" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/switch_log_to_file" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+                <TextView style="@style/SsMeta.SettingsHint" android:text="@string/log_to_file_hint" />
+                <View style="@style/SsMeta.Divider" />
+                <TextView style="@style/SsMeta.SettingsLabel" android:text="@string/log_retention_label" />
+                <Spinner android:id="@+id/spinner_log_retention" style="@style/SsMeta.SettingsSpinner" />
             </LinearLayout>
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/section_logging"
-                android:textColor="@color/secondary_text"
-                android:textSize="12sp"
-                android:textAllCaps="true"
-                android:letterSpacing="0.08"
-                android:layout_marginBottom="8dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:background="@color/surface"
-                android:padding="16dp"
-                android:layout_marginBottom="20dp">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/log_level_label"
-                    android:textColor="@color/primary_text"
-                    android:textSize="15sp"
-                    android:layout_marginBottom="6dp" />
-
-                <Spinner
-                    android:id="@+id/spinner_log_level"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="@color/surface_elevated"
-                    android:padding="8dp"
-                    android:layout_marginBottom="12dp" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/log_retention_info"
-                    android:textColor="@color/secondary_text"
-                    android:textSize="13sp" />
+            <TextView style="@style/SsMeta.SectionHeader" android:text="@string/section_diagnostics" />
+            <LinearLayout style="@style/SsMeta.SettingsBlock">
+                <LinearLayout style="@style/SsMeta.SwitchRow">
+                    <TextView style="@style/SsMeta.SwitchLabel" android:text="@string/verbose_diagnostics_label" android:layout_weight="1" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/switch_verbose_diagnostics" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+                <TextView style="@style/SsMeta.SettingsHint" android:text="@string/verbose_diagnostics_hint" />
+                <View style="@style/SsMeta.Divider" />
+                <LinearLayout style="@style/SsMeta.SwitchRow">
+                    <TextView style="@style/SsMeta.SwitchLabel" android:text="@string/show_native_status_label" android:layout_weight="1" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/switch_show_native_status" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
             </LinearLayout>
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/section_about"
-                android:textColor="@color/secondary_text"
-                android:textSize="12sp"
-                android:textAllCaps="true"
-                android:letterSpacing="0.08"
-                android:layout_marginBottom="8dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:background="@color/surface"
-                android:padding="16dp">
-
-                <TextView
-                    android:id="@+id/text_app_version"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/primary_text"
-                    android:textSize="14sp"
-                    android:layout_marginBottom="8dp" />
-
-                <TextView
-                    android:id="@+id/text_native_version"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/primary_text"
-                    android:textSize="14sp"
-                    android:layout_marginBottom="16dp" />
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:background="@color/divider"
-                    android:layout_marginBottom="12dp" />
-
-                <TextView
-                    android:id="@+id/text_license"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/secondary_text"
-                    android:textSize="13sp"
-                    android:lineSpacingExtra="2dp" />
+            <TextView style="@style/SsMeta.SectionHeader" android:text="@string/section_library_settings" />
+            <LinearLayout style="@style/SsMeta.SettingsBlock">
+                <LinearLayout style="@style/SsMeta.SwitchRow">
+                    <TextView style="@style/SsMeta.SwitchLabel" android:text="@string/confirm_import_label" android:layout_weight="1" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/switch_confirm_import" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+                <TextView style="@style/SsMeta.SettingsHint" android:text="@string/confirm_import_hint" />
+                <View style="@style/SsMeta.Divider" />
+                <LinearLayout style="@style/SsMeta.SwitchRow">
+                    <TextView style="@style/SsMeta.SwitchLabel" android:text="@string/auto_scan_label" android:layout_weight="1" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/switch_auto_scan" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+                <TextView style="@style/SsMeta.SettingsHint" android:text="@string/auto_scan_hint" />
             </LinearLayout>
 
+            <TextView style="@style/SsMeta.SectionHeader" android:text="@string/section_runtime" />
+            <LinearLayout style="@style/SsMeta.SettingsBlock">
+                <LinearLayout style="@style/SsMeta.SwitchRow">
+                    <TextView style="@style/SsMeta.SwitchLabel" android:text="@string/keep_screen_on_label" android:layout_weight="1" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/switch_keep_screen_on" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+                <TextView style="@style/SsMeta.SettingsHint" android:text="@string/keep_screen_on_hint" />
+                <View style="@style/SsMeta.Divider" />
+                <LinearLayout style="@style/SsMeta.SwitchRow">
+                    <TextView style="@style/SsMeta.SwitchLabel" android:text="@string/prefer_arm64_label" android:layout_weight="1" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/switch_prefer_arm64" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+                <TextView style="@style/SsMeta.SettingsHint" android:text="@string/prefer_arm64_hint" />
+            </LinearLayout>
+
+            <TextView style="@style/SsMeta.SectionHeader" android:text="@string/section_privacy" />
+            <LinearLayout style="@style/SsMeta.SettingsBlock">
+                <LinearLayout style="@style/SsMeta.SwitchRow">
+                    <TextView style="@style/SsMeta.SwitchLabel" android:text="@string/analytics_label" android:layout_weight="1" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/switch_analytics" android:layout_width="wrap_content" android:layout_height="wrap_content" android:enabled="false" />
+                </LinearLayout>
+                <TextView style="@style/SsMeta.SettingsHint" android:text="@string/analytics_hint" />
+                <View style="@style/SsMeta.Divider" />
+                <LinearLayout style="@style/SsMeta.SwitchRow">
+                    <TextView style="@style/SsMeta.SwitchLabel" android:text="@string/crash_reports_label" android:layout_weight="1" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/switch_crash_reports" android:layout_width="wrap_content" android:layout_height="wrap_content" android:enabled="false" />
+                </LinearLayout>
+                <TextView style="@style/SsMeta.SettingsHint" android:text="@string/crash_reports_hint" />
+            </LinearLayout>
+
+            <TextView style="@style/SsMeta.SectionHeader" android:text="@string/section_about" />
+            <LinearLayout style="@style/SsMeta.SettingsBlock">
+                <TextView android:id="@+id/text_app_version" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/primary_text" android:textSize="14sp" android:layout_marginBottom="8dp" />
+                <TextView android:id="@+id/text_native_version" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/primary_text" android:textSize="14sp" android:layout_marginBottom="12dp" />
+                <View style="@style/SsMeta.Divider" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/license_summary" android:textColor="@color/secondary_text" android:textSize="13sp" android:lineSpacingExtra="2dp" android:layout_marginTop="8dp" />
+            </LinearLayout>
         </LinearLayout>
     </ScrollView>
 </LinearLayout>
