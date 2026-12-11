@@ -165,3 +165,26 @@ fn system_properties_follow_selected_virtual_profile() {
         assert!(text.contains("identity_scope=local_only"));
     }
 }
+
+
+#[test]
+fn system_query_requires_active_instance_and_matching_handle() {
+    use ssmeta_native::runtime::{SystemId, SystemQueryError, with_engine};
+    with_engine(|engine| {
+        engine.destroy_instance();
+        assert_eq!(engine.get_system_properties(SystemId(1)), Err(SystemQueryError::NoInstance));
+        engine.create_instance(InstanceCreateInfo::default()).unwrap();
+        let id = engine.active_system_id().unwrap();
+        let props = engine.get_system_properties(id).unwrap();
+        assert_eq!(props.system_id, id);
+        assert_eq!(props.device.profile_id, "quest2");
+        assert!(props.orientation_tracking_supported);
+        assert!(!props.position_tracking_supported);
+        assert_eq!(
+            engine.get_system_properties(SystemId(id.0.wrapping_add(100))),
+            Err(SystemQueryError::InvalidSystemId)
+        );
+        engine.destroy_instance();
+        assert_eq!(engine.get_system_properties(id), Err(SystemQueryError::NoInstance));
+    });
+}
