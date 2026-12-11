@@ -19,6 +19,9 @@ public class SettingsActivity extends AppCompatActivity {
 
     private Spinner spinnerLogLevel;
     private Spinner spinnerRetention;
+    private Spinner spinnerDeviceProfile;
+    private final String[] deviceProfileIds = {"quest2", "quest_pro", "quest3", "quest3s"};
+    private final String[] deviceProfileLabels = {"Meta Quest 2", "Meta Quest Pro", "Meta Quest 3", "Meta Quest 3S"};
     private SwitchCompat switchLogToFile;
     private SwitchCompat switchVerboseDiag;
     private SwitchCompat switchShowNative;
@@ -67,6 +70,7 @@ public class SettingsActivity extends AppCompatActivity {
     private void bindViews() {
         spinnerLogLevel = findViewById(R.id.spinner_log_level);
         spinnerRetention = findViewById(R.id.spinner_log_retention);
+        spinnerDeviceProfile = findViewById(R.id.spinner_device_profile);
         switchLogToFile = findViewById(R.id.switch_log_to_file);
         switchVerboseDiag = findViewById(R.id.switch_verbose_diagnostics);
         switchShowNative = findViewById(R.id.switch_show_native_status);
@@ -92,6 +96,11 @@ public class SettingsActivity extends AppCompatActivity {
                 this, android.R.layout.simple_spinner_item, retentionLabels);
         retentionAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spinnerRetention.setAdapter(retentionAdapter);
+
+        ArrayAdapter<String> profileAdapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_item, deviceProfileLabels);
+        profileAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerDeviceProfile.setAdapter(profileAdapter);
     }
 
     private void loadFromPrefs() {
@@ -115,6 +124,14 @@ public class SettingsActivity extends AppCompatActivity {
         }
         spinnerRetention.setSelection(retPos);
 
+        String profileId = SettingsManager.getDeviceProfile(this);
+        int profilePos = 0;
+        for (int i = 0; i < deviceProfileIds.length; i++) {
+            if (deviceProfileIds[i].equals(profileId)) { profilePos = i; break; }
+        }
+        spinnerDeviceProfile.setSelection(profilePos);
+        if (NativeBridge.isLibraryLoaded()) NativeBridge.setDeviceProfile(deviceProfileIds[profilePos]);
+
         switchLogToFile.setChecked(SettingsManager.isLogToFile(this));
         switchVerboseDiag.setChecked(SettingsManager.isVerboseDiagnostics(this));
         switchShowNative.setChecked(SettingsManager.isShowNativeStatus(this));
@@ -134,6 +151,16 @@ public class SettingsActivity extends AppCompatActivity {
             public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
                 if (suppressCallbacks) return;
                 SettingsManager.setLogLevel(SettingsActivity.this, logLevels[position]);
+            }
+            @Override
+            public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+        });
+
+        spinnerDeviceProfile.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
+                if (suppressCallbacks) return;
+                SettingsManager.setDeviceProfile(SettingsActivity.this, deviceProfileIds[position]);
             }
             @Override
             public void onNothingSelected(android.widget.AdapterView<?> parent) {}
