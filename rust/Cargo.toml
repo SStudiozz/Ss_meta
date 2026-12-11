@@ -1,6 +1,6 @@
 [package]
 name = "ssmeta_native"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "VTA (VR To Android) native engine for SS_META"
 license = "GPL-3.0-or-later"
@@ -11,9 +11,7 @@ crate-type = ["cdylib", "rlib"]
 name = "ssmeta_native"
 
 [dependencies]
-glam = { version = "0.29", default-features = false, features = ["std"] }
 once_cell = "1.19"
-parking_lot = "0.12"
 log = "0.4"
 
 [target.'cfg(target_os = "android")'.dependencies]
