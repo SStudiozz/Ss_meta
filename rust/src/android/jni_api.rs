@@ -17,7 +17,7 @@ fn jstr(env: &mut JNIEnv, s: &str) -> jstring {
 pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeGetVersion(
     mut env: JNIEnv, _class: JClass,
 ) -> jstring {
-    jstr(&mut env, "ssmeta-native 0.2.0 (VTA)")
+    jstr(&mut env, &format!("ssmeta-native {} (VTA)", env!("CARGO_PKG_VERSION")))
 }
 
 #[no_mangle]
