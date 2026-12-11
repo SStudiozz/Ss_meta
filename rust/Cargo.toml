@@ -13,6 +13,8 @@ name = "ssmeta_native"
 [dependencies]
 once_cell = "1.19"
 log = "0.4"
+parking_lot = "0.12"
+glam = "0.29"
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
