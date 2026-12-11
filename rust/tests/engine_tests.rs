@@ -120,3 +120,24 @@ fn runtime_version_matches_cargo_package_version() {
         }));
     });
 }
+
+
+#[test]
+fn virtual_device_identity_profiles_are_selectable() {
+    use ssmeta_native::meta::{DeviceProfile, VirtualDeviceIdentity};
+    for profile in DeviceProfile::all() {
+        assert_eq!(DeviceProfile::from_id(profile.id()), Some(*profile));
+        let identity = VirtualDeviceIdentity::new(*profile);
+        assert_eq!(identity.view_count, 2);
+        assert!(identity.summary().contains("scope=local_only"));
+        assert_eq!(identity.system_name, profile.display_name());
+    }
+}
+
+#[test]
+fn virtual_device_identity_defaults_to_quest2() {
+    use ssmeta_native::meta::{DeviceProfile, VirtualDeviceIdentity};
+    let identity = VirtualDeviceIdentity::default();
+    assert_eq!(identity.profile, DeviceProfile::Quest2);
+    assert_eq!(identity.runtime_version, env!("CARGO_PKG_VERSION"));
+}
