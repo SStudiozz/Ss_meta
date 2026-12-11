@@ -131,6 +131,10 @@ fn virtual_device_identity_profiles_are_selectable() {
         assert_eq!(identity.view_count, 2);
         assert!(identity.summary().contains("scope=local_only"));
         assert_eq!(identity.system_name, profile.display_name());
+        assert_eq!(identity.manufacturer, "Meta");
+        assert_eq!(identity.model, profile.model_name());
+        assert_eq!(identity.product, profile.id());
+        assert_eq!(identity.scope, "local_only");
     }
 }
 
