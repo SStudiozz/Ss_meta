@@ -8,11 +8,13 @@ mod instance;
 mod session;
 mod frame;
 mod capabilities;
+mod system;
 
 pub use capabilities::{RuntimeCapabilities, GraphicsApiPreference};
 pub use frame::{FramePhase, FrameState};
 pub use instance::{Instance, InstanceCreateInfo, InstanceError};
 pub use session::{Session, SessionState, SessionError};
+pub use system::{RuntimeSystemProperties, SystemId, SystemQueryError};
 
 use parking_lot::Mutex;
 use once_cell::sync::Lazy;
@@ -60,6 +62,24 @@ impl Engine {
     /// Return a typed snapshot of the selected local virtual system.
     pub fn system_properties(&self) -> SystemProperties {
         SystemProperties::from(&self.device_identity)
+    }
+
+    /// Query the system attached to this active instance. Invalid/stale handles fail.
+    pub fn get_system_properties(&self, system_id: SystemId) -> Result<RuntimeSystemProperties, SystemQueryError> {
+        let instance = self.instance.as_ref().ok_or(SystemQueryError::NoInstance)?;
+        if instance.system_id != system_id {
+            return Err(SystemQueryError::InvalidSystemId);
+        }
+        Ok(RuntimeSystemProperties {
+            system_id,
+            device: self.system_properties(),
+            orientation_tracking_supported: true,
+            position_tracking_supported: false,
+        })
+    }
+
+    pub fn active_system_id(&self) -> Result<SystemId, SystemQueryError> {
+        self.instance.as_ref().map(|instance| instance.system_id).ok_or(SystemQueryError::NoInstance)
     }
 
     pub fn set_device_profile(&mut self, profile: DeviceProfile) {
