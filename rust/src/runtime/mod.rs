@@ -1,0 +1,119 @@
+//! VTA OpenXR-style runtime state machine.
+//!
+//! This is **not** a system OpenXR runtime discoverable by the Android OpenXR
+//! loader. App-local shared libraries are not automatically registered as
+//! OpenXR runtimes on Android. See `docs/VTA.md`.
+
+mod instance;
+mod session;
+mod frame;
+mod capabilities;
+
+pub use capabilities::{RuntimeCapabilities, GraphicsApiPreference};
+pub use frame::{FramePhase, FrameState};
+pub use instance::{Instance, InstanceCreateInfo, InstanceError};
+pub use session::{Session, SessionState, SessionError};
+
+use parking_lot::Mutex;
+use once_cell::sync::Lazy;
+
+static ENGINE: Lazy<Mutex<Option<Engine>>> = Lazy::new(|| Mutex::new(None));
+
+pub struct Engine {
+    pub instance: Option<Instance>,
+    pub session: Option<Session>,
+    pub frame: FrameState,
+    pub capabilities: RuntimeCapabilities,
+    pub init_log: Vec<String>,
+}
+
+impl Engine {
+    pub fn new() -> Self {
+        let caps = RuntimeCapabilities::detect();
+        let mut init_log = Vec::new();
+        init_log.push(format!(
+            "VTA engine 0.2.0 init; graphics_pref={:?}; openxr_loader_runtime=false",
+            caps.preferred_graphics
+        ));
+        init_log.push(
+            "NOTE: This library is NOT registered as a system OpenXR runtime. \
+             Quest apps that load OpenXR via the Android loader will not find VTA \
+             unless a separate runtime package/broker is installed."
+                .into(),
+        );
+        Self {
+            instance: None,
+            session: None,
+            frame: FrameState::default(),
+            capabilities: caps,
+            init_log,
+        }
+    }
+
+    pub fn create_instance(&mut self, info: InstanceCreateInfo) -> Result<(), InstanceError> {
+        if self.instance.is_some() {
+            return Err(InstanceError::AlreadyCreated);
+        }
+        let inst = Instance::create(info)?;
+        self.init_log.push(format!("instance created: {}", inst.id));
+        self.instance = Some(inst);
+        Ok(())
+    }
+
+    pub fn destroy_instance(&mut self) {
+        self.session = None;
+        self.frame = FrameState::default();
+        if let Some(i) = self.instance.take() {
+            self.init_log.push(format!("instance destroyed: {}", i.id));
+        }
+    }
+
+    pub fn begin_session(&mut self) -> Result<(), SessionError> {
+        let _inst = self.instance.as_ref().ok_or(SessionError::NoInstance)?;
+        if self.session.is_some() {
+            return Err(SessionError::AlreadyRunning);
+        }
+        let session = Session::start()?;
+        self.init_log.push(format!("session started: {:?}", session.state));
+        self.session = Some(session);
+        Ok(())
+    }
+
+    pub fn end_session(&mut self) {
+        if let Some(mut s) = self.session.take() {
+            let _ = s.transition(SessionState::Stopping);
+            let _ = s.transition(SessionState::Idle);
+            self.init_log.push("session ended".into());
+        }
+        self.frame = FrameState::default();
+    }
+
+    pub fn status_summary(&self) -> String {
+        let inst = self
+            .instance
+            .as_ref()
+            .map(|i| i.id.as_str())
+            .unwrap_or("none");
+        let sess = self
+            .session
+            .as_ref()
+            .map(|s| format!("{:?}", s.state))
+            .unwrap_or_else(|| "none".into());
+        format!(
+            "vta=0.2.0 instance={} session={} frame_phase={:?} gfx={:?}",
+            inst, sess, self.frame.phase, self.capabilities.preferred_graphics
+        )
+    }
+}
+
+pub fn with_engine<R>(f: impl FnOnce(&mut Engine) -> R) -> R {
+    let mut guard = ENGINE.lock();
+    if guard.is_none() {
+        *guard = Some(Engine::new());
+    }
+    f(guard.as_mut().unwrap())
+}
+
+pub fn take_init_log() -> Vec<String> {
+    with_engine(|e| std::mem::take(&mut e.init_log))
+}
