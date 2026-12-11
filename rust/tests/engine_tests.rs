@@ -110,3 +110,13 @@ fn capabilities_not_system_runtime() {
         assert!(!e.capabilities.is_system_openxr_runtime);
     });
 }
+
+#[test]
+fn runtime_version_matches_cargo_package_version() {
+    with_engine(|e| {
+        assert!(e.status_summary().contains(&format!("vta={}", env!("CARGO_PKG_VERSION"))));
+        assert!(e.init_log.iter().any(|line| {
+            line.contains(&format!("VTA engine {} init", env!("CARGO_PKG_VERSION")))
+        }));
+    });
+}
