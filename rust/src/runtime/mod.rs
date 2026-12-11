@@ -16,7 +16,7 @@ pub use session::{Session, SessionState, SessionError};
 
 use parking_lot::Mutex;
 use once_cell::sync::Lazy;
-use crate::meta::{DeviceProfile, VirtualDeviceIdentity};
+use crate::meta::{DeviceProfile, SystemProperties, VirtualDeviceIdentity};
 
 static ENGINE: Lazy<Mutex<Option<Engine>>> = Lazy::new(|| Mutex::new(None));
 
@@ -55,6 +55,11 @@ impl Engine {
             device_identity: VirtualDeviceIdentity::default(),
             init_log,
         }
+    }
+
+    /// Return a typed snapshot of the selected local virtual system.
+    pub fn system_properties(&self) -> SystemProperties {
+        SystemProperties::from(&self.device_identity)
     }
 
     pub fn set_device_profile(&mut self, profile: DeviceProfile) {
