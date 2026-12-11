@@ -16,6 +16,7 @@ pub use session::{Session, SessionState, SessionError};
 
 use parking_lot::Mutex;
 use once_cell::sync::Lazy;
+use crate::meta::{DeviceProfile, VirtualDeviceIdentity};
 
 static ENGINE: Lazy<Mutex<Option<Engine>>> = Lazy::new(|| Mutex::new(None));
 
@@ -27,6 +28,7 @@ pub struct Engine {
     pub session: Option<Session>,
     pub frame: FrameState,
     pub capabilities: RuntimeCapabilities,
+    pub device_identity: VirtualDeviceIdentity,
     pub init_log: Vec<String>,
 }
 
@@ -50,8 +52,14 @@ impl Engine {
             session: None,
             frame: FrameState::default(),
             capabilities: caps,
+            device_identity: VirtualDeviceIdentity::default(),
             init_log,
         }
+    }
+
+    pub fn set_device_profile(&mut self, profile: DeviceProfile) {
+        self.device_identity = VirtualDeviceIdentity::new(profile);
+        self.init_log.push(format!("virtual device profile selected: {}", profile.id()));
     }
 
     pub fn create_instance(&mut self, info: InstanceCreateInfo) -> Result<(), InstanceError> {
@@ -104,8 +112,9 @@ impl Engine {
             .map(|s| format!("{:?}", s.state))
             .unwrap_or_else(|| "none".into());
         format!(
-            "vta={} instance={} session={} frame_phase={:?} gfx={:?}",
-            VTA_VERSION, inst, sess, self.frame.phase, self.capabilities.preferred_graphics
+            "vta={} instance={} session={} frame_phase={:?} gfx={:?} {}",
+            VTA_VERSION, inst, sess, self.frame.phase, self.capabilities.preferred_graphics,
+            self.device_identity.summary()
         )
     }
 }
