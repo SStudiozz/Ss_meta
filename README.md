@@ -1,29 +1,28 @@
-# SS_META / VTA 0.3.0
+# SS_META / VTA 0.4.0
 
-Java Android host + Rust **VTA** engine. GPL-3.0-or-later.
+Java host + Rust **VTA** engine (GPL-3.0-or-later).
 
 ## Status
 
-| Feature | Status |
-|---------|--------|
-| UI, logging, settings | Implemented |
-| Runtime state machine | Implemented + tested |
-| **Controller editor** | Implemented (Java UI) |
-| **Profile JSON v2** | Implemented + tested |
-| **Touch router / actions** | Implemented + tested |
-| Graphics GPU init | Not implemented (selection only) |
+| Area | Status |
+|------|--------|
+| Controller editor + profiles | Implemented + tested |
+| OpenXR-shaped frame / swapchain | Implemented + tested |
+| Vulkan / GLES **state machine** | Implemented; **GPU create not linked** |
+| Meta → phone API map | Implemented + tested |
 | System OpenXR runtime | Not implemented |
-| Quest compatibility | Not implemented |
+| Quest APK run | Not implemented |
 
-## Open editor
+## Mapping (short)
 
-Overflow menu → **Controller editor** (landscape).
-
-## Tests
+- Head → rotation vector
+- Controllers → on-screen sticks/buttons
+- `XR_KHR_vulkan_enable` → Vulkan + ANativeWindow (pending device)
+- `XR_KHR_opengl_es_enable` → EGL/GLES + ANativeWindow (pending context)
+- Stereo → mono on phone
 
 ```bash
-cd rust && cargo test
-# 25 tests expected
+cd rust && cargo test   # 34 tests
 ```
 
 See [docs/VTA.md](docs/VTA.md).

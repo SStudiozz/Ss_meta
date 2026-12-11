@@ -1,9 +1,10 @@
-//! SS_META / VTA native library 0.2.0
+//! SS_META / VTA native library 0.4.0
 
 pub mod android;
 pub mod graphics;
 pub mod input;
 pub mod meta;
+pub mod openxr_bridge;
 pub mod runtime;
 
 #[cfg(target_os = "android")]
@@ -22,5 +23,5 @@ fn init_android_log() {}
 #[no_mangle]
 pub extern "C" fn vta_on_load() {
     init_android_log();
-    log::info!("VTA native library loaded (0.2.0)");
+    log::info!("VTA native library loaded (0.4.0)");
 }

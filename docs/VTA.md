@@ -1,31 +1,21 @@
-# VTA — VR To Android
+# VTA 0.4.0 — OpenXR → Vulkan/GLES + Meta → phone
 
-Version: **0.3.0**
+## OpenXR-shaped graphics path
+- `openxr_bridge`: mono view, swapchain, frame wait/begin/end, composition layers
+- `graphics::VulkanPath` / `GlesPath`: select → attach ANativeWindow → try device/context
+- `XR_KHR_vulkan_enable` → VkSurfaceKHR(ANativeWindow)
+- `XR_KHR_opengl_es_enable` → EGLSurface(ANativeWindow)
 
-## 0.3.0 — Controller editor & native input
+GPU create is **not linked** — `try_init` never fakes success.
 
-### Implemented + unit tested (Rust)
+## Meta → phone
+| Meta idea | Phone |
+|-----------|-------|
+| Head tracking | Rotation vector |
+| Controllers | Virtual sticks/buttons |
+| Hand / boundary / passthrough / foveation | Unavailable |
+| Stereo views | Forced mono |
 
-- Versioned controller profiles (JSON, normalized coords)
-- Control types: button, joystick, trigger, touchpad
-- Editor ops: add/remove/move/resize/rotate/opacity/visibility/action/duplicate/z-order
-- OpenXR-style action path registry (boolean/float/vector2; pose unsupported)
-- Multi-pointer touch router with ownership, z-index hit-test, cancel-all
-- Profile validation and v1→v2 migration
-
-**Tests:** `cargo test` → **25 passed** (15 controller + 10 engine)
-
-### Java controller editor
-
-- Landscape canvas, drag move, opacity/size inspectors
-- Add/delete/duplicate controls; profile create/rename/duplicate/delete/import/export
-- App-private storage; import refuses invalid JSON without overwrite
-
-### JNI boundary
-
-Profile JSON handoff + event-driven `nativeInjectTouchBatch` (not per-frame axis polling).
-Touch *delivery* still from Java View; *processing* is Rust.
-
-### Not claimed
-
-System OpenXR runtime, real GPU present, Quest APK compatibility, pose tracking.
+```bash
+cd rust && cargo test
+```
