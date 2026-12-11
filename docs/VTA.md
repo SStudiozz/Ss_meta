@@ -26,3 +26,8 @@ cd rust && cargo test
 The Rust library now exports a small OpenXR 1.0-shaped C ABI subset: `xrCreateInstance`, `xrDestroyInstance`, `xrGetInstanceProcAddr`, `xrGetSystem`, and `xrGetSystemProperties`. The C structure field order and constants follow the Khronos OpenXR-SDK header.
 
 This is not yet a loader-discoverable OpenXR runtime: runtime JSON discovery and loader/runtime negotiation are not implemented. It also deliberately reports zero graphics limits and no tracking capability because there is not yet a connected Android compositor/swapchain or end-to-end sensor path. The local Quest profile name is descriptive only; vendor ID remains zero and no Meta account, device attestation, or server identity is claimed.
+
+
+## Components not yet compiled into the native API
+
+The current branch does not contain the source modules for the touch-controller editor, phone sensor/view conversion, or the frame/composition/swapchain bridge. Those unfinished modules are intentionally not exported by the crate until their implementations exist. Vulkan and GLES selection are state-only; surface attachment and device/context creation return explicit `NotImplemented` errors.
