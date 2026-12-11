@@ -145,3 +145,23 @@ fn virtual_device_identity_defaults_to_quest2() {
     assert_eq!(identity.profile, DeviceProfile::Quest2);
     assert_eq!(identity.runtime_version, env!("CARGO_PKG_VERSION"));
 }
+
+
+#[test]
+fn system_properties_follow_selected_virtual_profile() {
+    use ssmeta_native::meta::{DeviceProfile, SystemProperties, VirtualDeviceIdentity};
+    for profile in DeviceProfile::all() {
+        let identity = VirtualDeviceIdentity::new(*profile);
+        let properties = SystemProperties::from(&identity);
+        assert_eq!(properties.profile_id, profile.id());
+        assert_eq!(properties.system_name, profile.display_name());
+        assert_eq!(properties.manufacturer, "Meta");
+        assert_eq!(properties.model, profile.model_name());
+        assert_eq!(properties.product, profile.id());
+        assert_eq!(properties.view_count, 2);
+        assert_eq!(properties.identity_scope, "local_only");
+        let text = properties.to_text();
+        assert!(text.contains(&format!("profile_id={}", profile.id())));
+        assert!(text.contains("identity_scope=local_only"));
+    }
+}
