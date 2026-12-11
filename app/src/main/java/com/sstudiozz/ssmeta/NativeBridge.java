@@ -37,6 +37,11 @@ public final class NativeBridge {
     }
 
     /** Structured local VTA system descriptor; not a Meta server identity. */
+    public static String getRuntimeSystemProperties() {
+        if (!libraryLoaded) return "library_not_loaded";
+        try { return nativeGetRuntimeSystemProperties(); } catch (Throwable t) { return "error"; }
+    }
+
     public static String getSystemProperties() {
         if (!libraryLoaded) return "library_not_loaded";
         try { return nativeGetSystemProperties(); } catch (Throwable t) { return "error"; }
@@ -154,6 +159,7 @@ public final class NativeBridge {
     private static native String nativeGetDeviceIdentity();
     private static native String nativeSetDeviceProfile(String profileId);
     private static native String nativeGetSystemProperties();
+    private static native String nativeGetRuntimeSystemProperties();
     private static native String nativeEngineInit();
     private static native void nativeEngineShutdown();
     private static native String nativeBeginSession();
