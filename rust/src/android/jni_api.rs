@@ -3,7 +3,7 @@
 
 use crate::graphics::{select_backend, try_init};
 use crate::input::{with_input, ButtonId, StickId};
-use crate::meta::ExtensionRegistry;
+use crate::meta::{DeviceProfile, ExtensionRegistry};
 use crate::runtime::{with_engine, InstanceCreateInfo};
 use jni::objects::{JClass, JString};
 use jni::sys::{jboolean, jfloat, jint, jstring};
@@ -18,6 +18,33 @@ pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeGetVersion(
     mut env: JNIEnv, _class: JClass,
 ) -> jstring {
     jstr(&mut env, &format!("ssmeta-native {} (VTA)", env!("CARGO_PKG_VERSION")))
+}
+
+
+#[no_mangle]
+pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeGetDeviceIdentity(
+    mut env: JNIEnv, _class: JClass,
+) -> jstring {
+    let summary = with_engine(|e| e.device_identity.summary());
+    jstr(&mut env, &summary)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeSetDeviceProfile(
+    mut env: JNIEnv, _class: JClass, profile_id: JString,
+) -> jstring {
+    let id: String = match env.get_string(&profile_id) {
+        Ok(value) => value.into(),
+        Err(_) => return jstr(&mut env, "identity_error=invalid_profile_string"),
+    };
+    let result = match DeviceProfile::from_id(&id) {
+        Some(profile) => with_engine(|e| {
+            e.set_device_profile(profile);
+            e.device_identity.summary()
+        }),
+        None => format!("identity_error=unknown_profile id={}", id),
+    };
+    jstr(&mut env, &result)
 }
 
 #[no_mangle]
