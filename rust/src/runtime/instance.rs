@@ -3,6 +3,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+static NEXT_SYSTEM_ID: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Debug, Clone)]
 pub struct InstanceCreateInfo {
@@ -24,6 +25,7 @@ impl Default for InstanceCreateInfo {
 #[derive(Debug, Clone)]
 pub struct Instance {
     pub id: String,
+    pub system_id: super::system::SystemId,
     pub application_name: String,
     pub application_version: u32,
     pub graphics_enabled: bool,
@@ -50,8 +52,10 @@ impl Instance {
             return Err(InstanceError::InvalidName);
         }
         let n = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+        let system_id = NEXT_SYSTEM_ID.fetch_add(1, Ordering::Relaxed);
         Ok(Self {
             id: format!("vta-instance-{}", n),
+            system_id: super::system::SystemId(system_id),
             application_name: info.application_name,
             application_version: info.application_version,
             graphics_enabled: info.enable_graphics,
