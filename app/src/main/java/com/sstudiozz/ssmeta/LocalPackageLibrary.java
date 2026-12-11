@@ -14,7 +14,7 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.util.Locale;
+import java.nio.file.Files;
 
 /**
  * Private inventory for APKs supplied by the user.
@@ -49,9 +49,10 @@ public final class LocalPackageLibrary {
         try {
             ContentResolver resolver = context.getContentResolver();
             long total = 0;
-            try (InputStream input = resolver.openInputStream(uri);
+            InputStream source = resolver.openInputStream(uri);
+            if (source == null) return new ImportResult(false, "The selected file could not be opened.");
+            try (InputStream input = source;
                  FileOutputStream output = new FileOutputStream(temporary)) {
-                if (input == null) return new ImportResult(false, "The selected file could not be opened.");
                 byte[] buffer = new byte[64 * 1024];
                 int read;
                 while ((read = input.read(buffer)) != -1) {
@@ -86,12 +87,7 @@ public final class LocalPackageLibrary {
             String safePackage = info.packageName.replaceAll("[^A-Za-z0-9_.-]", "_");
             File destination = new File(directory,
                     safePackage + "-" + versionCode + "-" + System.currentTimeMillis() + ".apk");
-            if (!temporary.renameTo(destination)) {
-                if (!temporary.renameTo(new File(directory, destination.getName()))) {
-                    temporary.delete();
-                    return new ImportResult(false, "Could not save the APK in the private library.");
-                }
-            }
+            Files.move(temporary.toPath(), destination.toPath());
 
             JSONObject record = new JSONObject();
             record.put("name", appName);
