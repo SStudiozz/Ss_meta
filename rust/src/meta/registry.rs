@@ -38,7 +38,7 @@ impl ExtensionRegistry {
                 status: ExtensionStatus::Stubbed,
                 required_hardware: "Vulkan 1.0+",
                 dependencies: "Vulkan loader",
-                limitations: "Backend selection only in VTA 0.2; no device create",
+                limitations: "Backend selection only; GPU device creation is not linked",
             },
             ExtensionEntry {
                 name: "XR_KHR_opengl_es_enable",
@@ -46,7 +46,7 @@ impl ExtensionRegistry {
                 status: ExtensionStatus::Stubbed,
                 required_hardware: "OpenGL ES 3.0+",
                 dependencies: "EGL",
-                limitations: "Backend selection only in VTA 0.2",
+                limitations: "Backend selection only; EGL context creation is not linked",
             },
             ExtensionEntry {
                 name: "XR_EXT_hand_tracking",
@@ -86,7 +86,7 @@ impl ExtensionRegistry {
                 status: ExtensionStatus::Stubbed,
                 required_hardware: "none",
                 dependencies: "compositor",
-                limitations: "No compositor in VTA 0.2",
+                limitations: "No compositor implementation yet",
             },
         ];
         Self { entries }
