@@ -31,6 +31,7 @@ pub type XrSystemId = u64;
 
 pub const XR_SUCCESS: XrResult = 0;
 pub const XR_ERROR_VALIDATION_FAILURE: XrResult = -1;
+pub const XR_ERROR_INITIALIZATION_FAILED: XrResult = -6;
 pub const XR_ERROR_API_VERSION_UNSUPPORTED: XrResult = -4;
 pub const XR_ERROR_FUNCTION_UNSUPPORTED: XrResult = -7;
 pub const XR_ERROR_EXTENSION_NOT_PRESENT: XrResult = -9;
@@ -136,6 +137,39 @@ impl Default for XrSystemProperties {
 }
 
 pub type PfnXrVoidFunction = Option<unsafe extern "system" fn()>;
+
+pub type PfnXrGetInstanceProcAddr = unsafe extern "system" fn(
+    XrInstance, *const c_char, *mut PfnXrVoidFunction,
+) -> XrResult;
+
+pub const XR_LOADER_INTERFACE_STRUCT_LOADER_INFO: i32 = 1;
+pub const XR_LOADER_INTERFACE_STRUCT_RUNTIME_REQUEST: i32 = 3;
+pub const XR_LOADER_INFO_STRUCT_VERSION: u32 = 1;
+pub const XR_RUNTIME_INFO_STRUCT_VERSION: u32 = 1;
+pub const XR_CURRENT_LOADER_RUNTIME_VERSION: u32 = 1;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct XrNegotiateLoaderInfo {
+    pub struct_type: i32,
+    pub struct_version: u32,
+    pub struct_size: usize,
+    pub min_interface_version: u32,
+    pub max_interface_version: u32,
+    pub min_api_version: XrVersion,
+    pub max_api_version: XrVersion,
+}
+
+#[repr(C)]
+pub struct XrNegotiateRuntimeRequest {
+    pub struct_type: i32,
+    pub struct_version: u32,
+    pub struct_size: usize,
+    pub runtime_interface_version: u32,
+    pub runtime_api_version: XrVersion,
+    pub get_instance_proc_addr: PfnXrGetInstanceProcAddr,
+}
+
 type PfnXrCreateInstance =
     unsafe extern "system" fn(*const XrInstanceCreateInfo, *mut XrInstance) -> XrResult;
 type PfnXrDestroyInstance = unsafe extern "system" fn(XrInstance) -> XrResult;
@@ -185,9 +219,52 @@ fn valid_instance(instance: XrInstance) -> bool {
     !instance.is_null() && instances().contains_key(&(instance as usize))
 }
 
+/// Loader/runtime interface negotiation (OpenXR loader interface v1).
+/// The loader calls this exported symbol before resolving the remaining commands.
+#[no_mangle]
+pub unsafe extern "system" fn xrNegotiateLoaderRuntimeInterface(
+    loader_info: *const XrNegotiateLoaderInfo,
+    runtime_request: *mut XrNegotiateRuntimeRequest,
+) -> XrResult {
+    if loader_info.is_null() || runtime_request.is_null() {
+        return XR_ERROR_INITIALIZATION_FAILED;
+    }
+    let loader = &*loader_info;
+    let request = &mut *runtime_request;
+    if loader.struct_type != XR_LOADER_INTERFACE_STRUCT_LOADER_INFO
+        || loader.struct_version != XR_LOADER_INFO_STRUCT_VERSION
+        || loader.struct_size != size_of::<XrNegotiateLoaderInfo>()
+        || request.struct_type != XR_LOADER_INTERFACE_STRUCT_RUNTIME_REQUEST
+        || request.struct_version != XR_RUNTIME_INFO_STRUCT_VERSION
+        || request.struct_size != size_of::<XrNegotiateRuntimeRequest>()
+    {
+        return XR_ERROR_INITIALIZATION_FAILED;
+    }
+    if loader.min_interface_version > XR_CURRENT_LOADER_RUNTIME_VERSION
+        || loader.max_interface_version < XR_CURRENT_LOADER_RUNTIME_VERSION
+    {
+        return XR_ERROR_INITIALIZATION_FAILED;
+    }
+
+    // This ABI currently implements OpenXR 1.0 only. Compare major/minor;
+    // the OpenXR loader negotiation contract ignores patch versions.
+    let version_pair = |version: XrVersion| (version >> 48, (version >> 32) & 0xffff);
+    let supported = (1u64, 0u64);
+    if version_pair(loader.min_api_version) > supported
+        || version_pair(loader.max_api_version) < supported
+    {
+        return XR_ERROR_INITIALIZATION_FAILED;
+    }
+
+    request.runtime_interface_version = XR_CURRENT_LOADER_RUNTIME_VERSION;
+    request.runtime_api_version = XR_API_VERSION_1_0_0;
+    request.get_instance_proc_addr = xrGetInstanceProcAddr;
+    XR_SUCCESS
+}
+
 /// Creates an app-local VTA instance. Supports OpenXR API 1.0.0 and no optional
 /// API layers or extensions yet.
-#[no_mangle]
+#[export_name = "vta_xrCreateInstance"]
 pub unsafe extern "system" fn xrCreateInstance(
     create_info: *const XrInstanceCreateInfo,
     instance_out: *mut XrInstance,
@@ -248,7 +325,7 @@ pub unsafe extern "system" fn xrCreateInstance(
 }
 
 /// Destroys an instance handle created by xrCreateInstance.
-#[no_mangle]
+#[export_name = "vta_xrDestroyInstance"]
 pub unsafe extern "system" fn xrDestroyInstance(instance: XrInstance) -> XrResult {
     if instance.is_null() {
         return XR_ERROR_HANDLE_INVALID;
@@ -261,7 +338,7 @@ pub unsafe extern "system" fn xrDestroyInstance(instance: XrInstance) -> XrResul
 }
 
 /// Returns the local HMD system identifier for a valid instance.
-#[no_mangle]
+#[export_name = "vta_xrGetSystem"]
 pub unsafe extern "system" fn xrGetSystem(
     instance: XrInstance,
     get_info: *const XrSystemGetInfo,
@@ -296,7 +373,7 @@ pub unsafe extern "system" fn xrGetSystem(
 /// Returns properties for the system identifier obtained from this instance.
 /// Graphics and tracking limits remain zero until those paths are implemented;
 /// the function deliberately does not invent compositor or sensor capability.
-#[no_mangle]
+#[export_name = "vta_xrGetSystemProperties"]
 pub unsafe extern "system" fn xrGetSystemProperties(
     instance: XrInstance,
     system_id: XrSystemId,
@@ -333,7 +410,7 @@ pub unsafe extern "system" fn xrGetSystemProperties(
 }
 
 /// Resolves the subset of core commands exported by this app-local ABI.
-#[no_mangle]
+#[export_name = "vta_xrGetInstanceProcAddr"]
 pub unsafe extern "system" fn xrGetInstanceProcAddr(
     instance: XrInstance,
     name: *const c_char,
