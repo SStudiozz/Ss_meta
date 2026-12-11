@@ -1,113 +1,156 @@
 package com.sstudiozz.ssmeta;
 
-/**
- * JNI bridge to the Rust native library.
- *
- * Responsibilities:
- * - Safe loading of the shared library
- * - Detection of load failures
- * - Exposure of a minimal native status/version function
- *
- * No graphics, Vulkan, OpenXR, or compatibility engine code lives here.
- */
+/** JNI bridge to VTA 0.2.0. See docs/VTA.md. */
 public final class NativeBridge {
 
     private static final String TAG = "NativeBridge";
-    private static final String LIBRARY_NAME = "ssmeta_native";
+    private static final String LIB_NAME = "ssmeta_native";
 
     private static boolean libraryLoaded = false;
     private static String loadError = null;
 
-    private NativeBridge() {
-        // Utility class
-    }
-
-    /**
-     * Attempts to load the native library. Safe to call multiple times.
-     * @return true if the library is loaded and usable.
-     */
-    public static synchronized boolean loadLibrary() {
-        if (libraryLoaded) {
-            return true;
-        }
-        if (loadError != null) {
-            // Previous attempt already failed; do not retry endlessly.
-            return false;
-        }
-
+    static {
         try {
-            System.loadLibrary(LIBRARY_NAME);
+            System.loadLibrary(LIB_NAME);
             libraryLoaded = true;
-            Logger.info(TAG, "System.loadLibrary(\"" + LIBRARY_NAME + "\") succeeded");
-            return true;
+            Logger.info(TAG, "Loaded native library: " + LIB_NAME);
         } catch (UnsatisfiedLinkError e) {
-            loadError = e.getMessage() != null ? e.getMessage() : e.toString();
-            Logger.error(TAG, "Failed to load native library: " + loadError, e);
-            return false;
-        } catch (Exception e) {
-            loadError = e.getMessage() != null ? e.getMessage() : e.toString();
-            Logger.error(TAG, "Unexpected error loading native library: " + loadError, e);
-            return false;
+            libraryLoaded = false;
+            loadError = e.getMessage();
+            Logger.error(TAG, "Failed to load native library: " + LIB_NAME, e);
         }
     }
 
-    /**
-     * @return true if the native library is currently loaded.
-     */
-    public static boolean isLibraryLoaded() {
-        return libraryLoaded;
-    }
+    private NativeBridge() {}
 
-    /**
-     * @return the error message from the last failed load attempt, or null.
-     */
-    public static String getLoadError() {
-        return loadError;
-    }
+    public static boolean isLibraryLoaded() { return libraryLoaded; }
+    public static String getLoadError() { return loadError; }
 
-    /**
-     * Returns a version / build identification string from the native library.
-     * If the library is not loaded, returns a descriptive fallback string.
-     */
     public static String getNativeVersion() {
-        if (!libraryLoaded) {
-            return "native-unavailable";
-        }
-        try {
-            return nativeGetVersion();
-        } catch (UnsatisfiedLinkError e) {
-            Logger.error(TAG, "nativeGetVersion link error", e);
-            return "native-link-error";
-        } catch (Exception e) {
-            Logger.error(TAG, "nativeGetVersion failed", e);
-            return "native-error";
-        }
+        if (!libraryLoaded) return "unavailable";
+        try { return nativeGetVersion(); } catch (Throwable t) { return "error"; }
     }
 
-    /**
-     * Minimal native status probe.
-     * Returns a short status string from Rust.
-     */
     public static String getNativeStatus() {
-        if (!libraryLoaded) {
-            return "not-loaded";
-        }
+        if (!libraryLoaded) return "library_not_loaded";
+        try { return nativeGetStatus(); } catch (Throwable t) { return "error"; }
+    }
+
+    public static String engineInit() {
+        if (!libraryLoaded) return "library_not_loaded";
         try {
-            return nativeGetStatus();
-        } catch (UnsatisfiedLinkError e) {
-            Logger.error(TAG, "nativeGetStatus link error", e);
-            return "link-error";
-        } catch (Exception e) {
-            Logger.error(TAG, "nativeGetStatus failed", e);
-            return "error";
+            String r = nativeEngineInit();
+            Logger.info(TAG, "engineInit: " + r);
+            return r;
+        } catch (Throwable t) {
+            Logger.error(TAG, "engineInit failed", t);
+            return "error: " + t.getMessage();
         }
     }
 
-    // -------------------------------------------------------------------------
-    // Native method declarations (implemented in Rust)
-    // -------------------------------------------------------------------------
+    public static void engineShutdown() {
+        if (!libraryLoaded) return;
+        try { nativeEngineShutdown(); } catch (Throwable t) { Logger.error(TAG, "engineShutdown failed", t); }
+    }
+
+    public static String beginSession() {
+        if (!libraryLoaded) return "library_not_loaded";
+        try { return nativeBeginSession(); } catch (Throwable t) { return "error"; }
+    }
+
+    public static void endSession() {
+        if (!libraryLoaded) return;
+        try { nativeEndSession(); } catch (Throwable t) { Logger.error(TAG, "endSession failed", t); }
+    }
+
+    public static String capabilities() {
+        if (!libraryLoaded) return "library_not_loaded";
+        try { return nativeCapabilities(); } catch (Throwable t) { return "error"; }
+    }
+
+    public static String extensionReport() {
+        if (!libraryLoaded) return "library_not_loaded";
+        try { return nativeExtensionReport(); } catch (Throwable t) { return "error"; }
+    }
+
+    public static String selectGraphics(boolean preferVulkan) {
+        if (!libraryLoaded) return "library_not_loaded";
+        try { return nativeSelectGraphics(preferVulkan); } catch (Throwable t) { return "error"; }
+    }
+
+    public static void setStick(int stick, float dx, float dy, float radius) {
+        if (!libraryLoaded) return;
+        try { nativeSetStick(stick, dx, dy, radius); } catch (Throwable t) { Logger.error(TAG, "setStick failed", t); }
+    }
+
+    public static void releaseStick(int stick) {
+        if (!libraryLoaded) return;
+        try { nativeReleaseStick(stick); } catch (Throwable t) { Logger.error(TAG, "releaseStick failed", t); }
+    }
+
+    public static float getStickX(int stick) {
+        if (!libraryLoaded) return 0f;
+        try { return nativeGetStickX(stick); } catch (Throwable t) { return 0f; }
+    }
+
+    public static float getStickY(int stick) {
+        if (!libraryLoaded) return 0f;
+        try { return nativeGetStickY(stick); } catch (Throwable t) { return 0f; }
+    }
+
+    public static void setButton(int button, boolean pressed) {
+        if (!libraryLoaded) return;
+        try { nativeSetButton(button, pressed); } catch (Throwable t) { Logger.error(TAG, "setButton failed", t); }
+    }
+
+    public static void updateMotion(float rx, float ry, float rz, float rw, long timestampNs) {
+        if (!libraryLoaded) return;
+        try { nativeUpdateMotion(rx, ry, rz, rw, timestampNs); } catch (Throwable t) { Logger.error(TAG, "updateMotion failed", t); }
+    }
+
+    public static void recalibrateMotion() {
+        if (!libraryLoaded) return;
+        try { nativeRecalibrateMotion(); } catch (Throwable t) { Logger.error(TAG, "recalibrateMotion failed", t); }
+    }
+
+    public static float getHeadYaw() {
+        if (!libraryLoaded) return 0f;
+        try { return nativeGetHeadYaw(); } catch (Throwable t) { return 0f; }
+    }
+
+    public static float getHeadPitch() {
+        if (!libraryLoaded) return 0f;
+        try { return nativeGetHeadPitch(); } catch (Throwable t) { return 0f; }
+    }
+
+    public static void setMotionEnabled(boolean enabled) {
+        if (!libraryLoaded) return;
+        try { nativeSetMotionEnabled(enabled); } catch (Throwable t) { Logger.error(TAG, "setMotionEnabled failed", t); }
+    }
+
+    public static String initLog() {
+        if (!libraryLoaded) return "";
+        try { return nativeInitLog(); } catch (Throwable t) { return ""; }
+    }
 
     private static native String nativeGetVersion();
-
     private static native String nativeGetStatus();
+    private static native String nativeEngineInit();
+    private static native void nativeEngineShutdown();
+    private static native String nativeBeginSession();
+    private static native void nativeEndSession();
+    private static native String nativeCapabilities();
+    private static native String nativeExtensionReport();
+    private static native String nativeSelectGraphics(boolean preferVulkan);
+    private static native void nativeSetStick(int stick, float dx, float dy, float radius);
+    private static native void nativeReleaseStick(int stick);
+    private static native float nativeGetStickX(int stick);
+    private static native float nativeGetStickY(int stick);
+    private static native void nativeSetButton(int button, boolean pressed);
+    private static native void nativeUpdateMotion(float rx, float ry, float rz, float rw, long timestampNs);
+    private static native void nativeRecalibrateMotion();
+    private static native float nativeGetHeadYaw();
+    private static native float nativeGetHeadPitch();
+    private static native void nativeSetMotionEnabled(boolean enabled);
+    private static native String nativeInitLog();
 }
