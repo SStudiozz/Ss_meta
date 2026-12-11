@@ -1,6 +1,6 @@
 package com.sstudiozz.ssmeta;
 
-/** JNI bridge to VTA 0.2.0. See docs/VTA.md. */
+/** JNI bridge to the native VTA engine. The native library reports its Cargo package version. See docs/VTA.md. */
 public final class NativeBridge {
 
     private static final String TAG = "NativeBridge";
