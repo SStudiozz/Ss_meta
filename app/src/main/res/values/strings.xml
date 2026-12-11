@@ -2,49 +2,70 @@
 <resources>
     <string name="app_name">SS_META</string>
 
-    <!-- Main screen -->
-    <string name="empty_library_title">Your library is empty.</string>
-    <string name="empty_library_subtitle">Compatible application support is under development.\nThis is a foundation prototype — no VR or Quest compatibility is implemented yet.</string>
-    <string name="btn_import">Import Application</string>
+    <string name="empty_library_title">Library is empty</string>
+    <string name="empty_library_subtitle">Compatible application support is under development.\nNo VR or Quest compatibility is implemented in this build.</string>
+    <string name="btn_import">Import application</string>
     <string name="btn_diagnostics">Diagnostics</string>
     <string name="btn_settings">Settings</string>
-    <string name="import_not_implemented">Import is a UI prototype only. Application support is not implemented in this phase.</string>
-    <string name="native_status_ok">Native library: %1$s (%2$s)</string>
-    <string name="native_status_fail">Native library: failed to load (%1$s)</string>
+    <string name="import_not_implemented">Import is a UI prototype only. Application support is not implemented yet.</string>
+    <string name="native_status_ok">Native: %1$s · %2$s</string>
+    <string name="native_status_fail">Native library failed to load (%1$s)</string>
     <string name="section_library">Library</string>
-    <string name="section_status">Status</string>
-    <string name="dev_status">Development status: Prototype foundation\nJava + Rust integration • Logging • Settings • Navigation</string>
+    <string name="section_status">System</string>
+    <string name="dev_status">Prototype foundation · Java + Rust · Logging · Settings</string>
 
-    <!-- Diagnostics -->
     <string name="diagnostics_title">Diagnostics</string>
-    <string name="clear_logs">Clear Logs</string>
-    <string name="export_logs">Export Logs</string>
+    <string name="clear_logs">Clear</string>
+    <string name="export_logs">Export</string>
     <string name="refresh_logs">Refresh</string>
     <string name="clear_logs_title">Clear all logs?</string>
-    <string name="clear_logs_message">This will delete in-memory and on-disk log files. This action cannot be undone.</string>
+    <string name="clear_logs_message">This deletes in-memory and on-disk log files. This cannot be undone.</string>
     <string name="clear">Clear</string>
     <string name="logs_cleared">Logs cleared</string>
-    <string name="no_logs_to_export">No logs available to export</string>
+    <string name="no_logs_to_export">No logs to export</string>
     <string name="export_failed">Export failed</string>
     <string name="empty_logs_message">No log entries yet.</string>
 
-    <!-- Settings -->
     <string name="settings_title">Settings</string>
-    <string name="theme_label">Theme</string>
-    <string name="theme_system">System default</string>
-    <string name="theme_dark">Dark</string>
-    <string name="theme_light">Light</string>
-    <string name="log_level_label">Logging level</string>
-    <string name="log_retention_info">Logs are stored on-device with automatic rotation (max ~1.5 MB).</string>
-    <string name="app_version_fmt">Application version: %1$s</string>
-    <string name="native_version_fmt">Native library version: %1$s</string>
-    <string name="native_not_loaded">not loaded</string>
-    <string name="license_summary">SS_META is licensed under the GNU General Public License v3.0.\nSee the LICENSE file in the project repository for the full text.</string>
-    <string name="section_appearance">Appearance</string>
     <string name="section_logging">Logging</string>
+    <string name="section_diagnostics">Diagnostics</string>
+    <string name="section_library_settings">Library</string>
+    <string name="section_runtime">Runtime</string>
+    <string name="section_privacy">Privacy</string>
     <string name="section_about">About</string>
 
-    <!-- Menu -->
+    <string name="log_level_label">Log level</string>
+    <string name="log_to_file_label">Write logs to file</string>
+    <string name="log_to_file_hint">When off, logs stay in memory only for this session.</string>
+    <string name="log_retention_label">Log retention</string>
+    <string name="retention_days_fmt">%d days</string>
+
+    <string name="verbose_diagnostics_label">Verbose diagnostics</string>
+    <string name="verbose_diagnostics_hint">Extra detail in diagnostics output. Ready for engine wiring.</string>
+    <string name="show_native_status_label">Show native status on home</string>
+
+    <string name="confirm_import_label">Confirm before import</string>
+    <string name="confirm_import_hint">Ask for confirmation when import is implemented.</string>
+    <string name="auto_scan_label">Auto-scan library folder</string>
+    <string name="auto_scan_hint">Not active until library support lands.</string>
+
+    <string name="keep_screen_on_label">Keep screen on</string>
+    <string name="keep_screen_on_hint">Useful during long sessions once runtime exists.</string>
+    <string name="prefer_arm64_label">Prefer ARM64 native path</string>
+    <string name="prefer_arm64_hint">Stored for future multi-ABI runtime selection.</string>
+
+    <string name="analytics_label">Usage analytics</string>
+    <string name="analytics_hint">Not implemented. Always off.</string>
+    <string name="crash_reports_label">Crash reports</string>
+    <string name="crash_reports_hint">Not implemented. Always off.</string>
+
+    <string name="app_version_fmt">App version: %1$s</string>
+    <string name="native_version_fmt">Native library: %1$s</string>
+    <string name="native_not_loaded">not loaded</string>
+    <string name="license_summary">Licensed under GNU GPL v3.0. Full text is in the repository LICENSE file.</string>
+
+    <string name="menu_section_tools">Tools</string>
     <string name="action_diagnostics">Diagnostics</string>
     <string name="action_settings">Settings</string>
+    <string name="action_export_logs">Export logs</string>
 </resources>

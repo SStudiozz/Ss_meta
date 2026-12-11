@@ -4,35 +4,27 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
+import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.app.AppCompatDelegate;
 import androidx.appcompat.widget.Toolbar;
 
 /**
- * Main screen of SS_META.
- * Shows branding, empty library state, import button (UI prototype only),
- * and navigation to Settings and Diagnostics.
- * Honest about development status — no claims of working VR compatibility.
+ * Main screen: branding, empty library, system status, tools.
+ * Theme/appearance settings removed — app uses the fixed dark professional theme.
  */
 public class MainActivity extends AppCompatActivity {
 
     private static final String TAG = "MainActivity";
 
     private TextView statusNative;
-    private TextView emptyStateTitle;
-    private TextView emptyStateSubtitle;
-    private Button btnImport;
-    private Button btnDiagnostics;
-    private Button btnSettings;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        applyThemeFromSettings();
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
@@ -43,14 +35,14 @@ public class MainActivity extends AppCompatActivity {
         }
 
         statusNative = findViewById(R.id.status_native);
-        emptyStateTitle = findViewById(R.id.empty_state_title);
-        emptyStateSubtitle = findViewById(R.id.empty_state_subtitle);
-        btnImport = findViewById(R.id.btn_import);
-        btnDiagnostics = findViewById(R.id.btn_diagnostics);
-        btnSettings = findViewById(R.id.btn_settings);
+        TextView emptyTitle = findViewById(R.id.empty_state_title);
+        TextView emptySubtitle = findViewById(R.id.empty_state_subtitle);
+        Button btnImport = findViewById(R.id.btn_import);
+        Button btnDiagnostics = findViewById(R.id.btn_diagnostics);
+        Button btnSettings = findViewById(R.id.btn_settings);
 
-        emptyStateTitle.setText(R.string.empty_library_title);
-        emptyStateSubtitle.setText(R.string.empty_library_subtitle);
+        emptyTitle.setText(R.string.empty_library_title);
+        emptySubtitle.setText(R.string.empty_library_subtitle);
 
         btnImport.setOnClickListener(v -> onImportClicked());
         btnDiagnostics.setOnClickListener(v ->
@@ -68,22 +60,13 @@ public class MainActivity extends AppCompatActivity {
         updateNativeStatus();
     }
 
-    private void applyThemeFromSettings() {
-        String theme = SettingsManager.getTheme(this);
-        switch (theme) {
-            case SettingsManager.THEME_DARK:
-                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
-                break;
-            case SettingsManager.THEME_LIGHT:
-                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
-                break;
-            default:
-                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
-                break;
-        }
-    }
-
     private void updateNativeStatus() {
+        if (!SettingsManager.isShowNativeStatus(this)) {
+            statusNative.setVisibility(View.GONE);
+            return;
+        }
+        statusNative.setVisibility(View.VISIBLE);
+
         boolean loaded = NativeBridge.isLibraryLoaded();
         String version = NativeBridge.getNativeVersion();
         String status = NativeBridge.getNativeStatus();
@@ -102,7 +85,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void onImportClicked() {
-        Logger.info(TAG, "Import button pressed (prototype – no action taken)");
+        Logger.info(TAG, "Import button pressed (prototype)");
         Toast.makeText(this, R.string.import_not_implemented, Toast.LENGTH_LONG).show();
     }
 
