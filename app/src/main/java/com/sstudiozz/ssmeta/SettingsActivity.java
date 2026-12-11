@@ -33,6 +33,7 @@ public class SettingsActivity extends AppCompatActivity {
     private SwitchCompat switchCrashReports;
     private TextView textAppVersion;
     private TextView textNativeVersion;
+    private TextView textDeviceIdentity;
 
     private boolean suppressCallbacks = false;
 
@@ -82,6 +83,7 @@ public class SettingsActivity extends AppCompatActivity {
         switchCrashReports = findViewById(R.id.switch_crash_reports);
         textAppVersion = findViewById(R.id.text_app_version);
         textNativeVersion = findViewById(R.id.text_native_version);
+        textDeviceIdentity = findViewById(R.id.text_device_identity);
 
         ArrayAdapter<String> levelAdapter = new ArrayAdapter<>(
                 this, android.R.layout.simple_spinner_item, logLevels);
@@ -131,6 +133,7 @@ public class SettingsActivity extends AppCompatActivity {
         }
         spinnerDeviceProfile.setSelection(profilePos);
         if (NativeBridge.isLibraryLoaded()) NativeBridge.setDeviceProfile(deviceProfileIds[profilePos]);
+        refreshDeviceIdentity();
 
         switchLogToFile.setChecked(SettingsManager.isLogToFile(this));
         switchVerboseDiag.setChecked(SettingsManager.isVerboseDiagnostics(this));
@@ -161,6 +164,7 @@ public class SettingsActivity extends AppCompatActivity {
             public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
                 if (suppressCallbacks) return;
                 SettingsManager.setDeviceProfile(SettingsActivity.this, deviceProfileIds[position]);
+                refreshDeviceIdentity();
             }
             @Override
             public void onNothingSelected(android.widget.AdapterView<?> parent) {}
@@ -203,6 +207,11 @@ public class SettingsActivity extends AppCompatActivity {
         switchAutoScan.setOnCheckedChangeListener(listener);
         switchKeepScreenOn.setOnCheckedChangeListener(listener);
         switchPreferArm64.setOnCheckedChangeListener(listener);
+    }
+
+    private void refreshDeviceIdentity() {
+        String identity = NativeBridge.getDeviceIdentity();
+        textDeviceIdentity.setText(identity);
     }
 
     private void populateAbout() {
