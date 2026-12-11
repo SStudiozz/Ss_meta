@@ -72,6 +72,10 @@
 
             <TextView style="@style/SsMeta.SectionHeader" android:text="@string/section_runtime" />
             <LinearLayout style="@style/SsMeta.SettingsBlock">
+                <TextView style="@style/SsMeta.SettingsLabel" android:text="@string/device_profile_label" />
+                <Spinner android:id="@+id/spinner_device_profile" style="@style/SsMeta.SettingsSpinner" />
+                <TextView style="@style/SsMeta.SettingsHint" android:text="@string/device_profile_hint" />
+                <View style="@style/SsMeta.Divider" />
                 <LinearLayout style="@style/SsMeta.SwitchRow">
                     <TextView style="@style/SsMeta.SwitchLabel" android:text="@string/keep_screen_on_label" android:layout_weight="1" />
                     <androidx.appcompat.widget.SwitchCompat android:id="@+id/switch_keep_screen_on" android:layout_width="wrap_content" android:layout_height="wrap_content" />
