@@ -30,6 +30,14 @@ pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeGetDeviceIde
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeGetSystemProperties(
+    mut env: JNIEnv, _class: JClass,
+) -> jstring {
+    let properties = with_engine(|e| e.system_properties().to_text());
+    jstr(&mut env, &properties)
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeSetDeviceProfile(
     mut env: JNIEnv, _class: JClass, profile_id: JString,
 ) -> jstring {
