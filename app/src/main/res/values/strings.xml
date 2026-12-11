@@ -35,6 +35,8 @@
     <string name="section_runtime">Runtime</string>
     <string name="device_profile_label">Virtual headset profile</string>
     <string name="device_profile_hint">Local compatibility profile only. This does not register a device with Meta or authenticate a Meta account.</string>
+    <string name="identity_details_label">Local identity descriptor</string>
+    <string name="identity_not_loaded">Native identity is unavailable until the VTA library loads.</string>
     <string name="section_privacy">Privacy</string>
     <string name="section_about">About</string>
 
