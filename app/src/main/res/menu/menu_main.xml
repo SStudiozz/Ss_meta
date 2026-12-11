@@ -4,9 +4,11 @@
     <item
         android:id="@+id/action_diagnostics"
         android:title="@string/action_diagnostics"
+        android:orderInCategory="10"
         app:showAsAction="never" />
     <item
         android:id="@+id/action_settings"
         android:title="@string/action_settings"
+        android:orderInCategory="20"
         app:showAsAction="never" />
 </menu>
