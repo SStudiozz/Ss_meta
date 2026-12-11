@@ -350,6 +350,11 @@ pub unsafe extern "system" fn xrGetInstanceProcAddr(
     }
 
     let command = CStr::from_ptr(name).to_bytes();
+    // OpenXR permits a null instance only for global initialization functions.
+    // This subset implements xrCreateInstance but not instance enumeration.
+    if instance.is_null() && command != b"xrCreateInstance" {
+        return XR_ERROR_HANDLE_INVALID;
+    }
     let function = match command {
         b"xrGetInstanceProcAddr" => make_proc(xrGetInstanceProcAddr as PfnXrGetInstanceProcAddr),
         b"xrCreateInstance" => make_proc(xrCreateInstance as PfnXrCreateInstance),
@@ -450,9 +455,21 @@ mod tests {
                 XR_ERROR_FORM_FACTOR_UNSUPPORTED
             );
 
+            let proc_name = CStr::from_bytes_with_nul(b"xrGetSystem\\0").unwrap();
+            let mut proc: PfnXrVoidFunction = None;
+            assert_eq!(
+                xrGetInstanceProcAddr(instance, proc_name.as_ptr(), &mut proc),
+                XR_SUCCESS
+            );
+            assert!(proc.is_some());
+
             assert_eq!(xrDestroyInstance(instance), XR_SUCCESS);
             assert_eq!(xrDestroyInstance(instance), XR_ERROR_HANDLE_INVALID);
             assert_eq!(xrGetSystem(instance, &get_info, &mut system_id), XR_ERROR_HANDLE_INVALID);
+            assert_eq!(
+                xrGetInstanceProcAddr(ptr::null_mut(), proc_name.as_ptr(), &mut proc),
+                XR_ERROR_HANDLE_INVALID
+            );
         }
     }
 
