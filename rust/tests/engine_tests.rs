@@ -1,0 +1,112 @@
+use ssmeta_native::graphics::{select_backend, try_init, BackendKind};
+use ssmeta_native::input::{
+    apply_calibration, normalize_stick, quat_from_rotation_vector, ButtonId, ControlProfile,
+    InputState, StickId,
+};
+use ssmeta_native::meta::{ExtensionRegistry, ExtensionStatus};
+use ssmeta_native::runtime::{
+    FramePhase, InstanceCreateInfo, InstanceError, SessionState, with_engine,
+};
+use glam::Quat;
+use approx::assert_relative_eq;
+
+#[test]
+fn instance_lifecycle() {
+    with_engine(|e| {
+        e.destroy_instance();
+        assert!(e.create_instance(InstanceCreateInfo::default()).is_ok());
+        assert!(matches!(
+            e.create_instance(InstanceCreateInfo::default()),
+            Err(InstanceError::AlreadyCreated)
+        ));
+        e.destroy_instance();
+        assert!(e.instance.is_none());
+    });
+}
+
+#[test]
+fn session_transitions() {
+    with_engine(|e| {
+        e.destroy_instance();
+        e.create_instance(InstanceCreateInfo::default()).unwrap();
+        e.begin_session().unwrap();
+        let s = e.session.as_mut().unwrap();
+        assert_eq!(s.state, SessionState::Ready);
+        s.transition(SessionState::Synchronized).unwrap();
+        s.transition(SessionState::Visible).unwrap();
+        s.transition(SessionState::Focused).unwrap();
+        e.end_session();
+        assert!(e.session.is_none());
+    });
+}
+
+#[test]
+fn frame_phases() {
+    with_engine(|e| {
+        e.frame.wait_frame();
+        assert_eq!(e.frame.phase, FramePhase::Wait);
+        e.frame.begin_frame();
+        assert_eq!(e.frame.phase, FramePhase::Begin);
+        e.frame.end_frame();
+        assert_eq!(e.frame.phase, FramePhase::End);
+        assert!(e.frame.frame_index >= 1);
+    });
+}
+
+#[test]
+fn stick_normalization_deadzone() {
+    let (x, y) = normalize_stick(5.0, 0.0, 100.0, 0.1);
+    assert!(x.abs() < 0.01 && y.abs() < 0.01);
+    let (x, y) = normalize_stick(100.0, 0.0, 100.0, 0.0);
+    assert_relative_eq!(x, 1.0, epsilon = 1e-5);
+    assert_relative_eq!(y, 0.0, epsilon = 1e-5);
+}
+
+#[test]
+fn buttons_and_sticks_state() {
+    let mut s = InputState::new();
+    s.set_stick_from_touch(StickId::Left, 50.0, 0.0, 100.0);
+    assert!(s.left.x > 0.0);
+    s.set_button(ButtonId::A, true);
+    assert!(s.is_pressed(ButtonId::A));
+    s.release_stick(StickId::Left);
+    assert!(!s.left.active);
+}
+
+#[test]
+fn motion_quat_and_calibration() {
+    let q = quat_from_rotation_vector(0.0, 0.0, 0.0, 1.0);
+    assert_relative_eq!(q.length(), 1.0, epsilon = 1e-5);
+    let head = apply_calibration(q, Quat::IDENTITY, 1.0, 1.0);
+    assert!(head.yaw.abs() < 1e-4);
+}
+
+#[test]
+fn graphics_selection_honest_init() {
+    let k = select_backend(true, true, true).unwrap();
+    assert_eq!(k, BackendKind::Vulkan);
+    let r = try_init(k);
+    assert!(!r.success);
+}
+
+#[test]
+fn extension_registry() {
+    let reg = ExtensionRegistry::builtin();
+    assert!(reg.find("XR_KHR_vulkan_enable").is_some());
+    let meta = reg.find("XR_FB_foveation").unwrap();
+    assert_eq!(meta.status, ExtensionStatus::Unsupported);
+}
+
+#[test]
+fn default_profile_has_two_sticks() {
+    let p = ControlProfile::default_flat();
+    assert_eq!(p.left_stick.stick, StickId::Left);
+    assert_eq!(p.right_stick.stick, StickId::Right);
+}
+
+#[test]
+fn capabilities_not_system_runtime() {
+    with_engine(|e| {
+        assert!(!e.capabilities.is_system_openxr_runtime);
+    });
+}
