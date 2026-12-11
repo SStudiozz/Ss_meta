@@ -136,8 +136,6 @@ impl Default for XrSystemProperties {
 }
 
 pub type PfnXrVoidFunction = Option<unsafe extern "system" fn()>;
-type PfnXrGetInstanceProcAddr =
-    unsafe extern "system" fn(XrInstance, *const c_char, *mut PfnXrVoidFunction) -> XrResult;
 type PfnXrCreateInstance =
     unsafe extern "system" fn(*const XrInstanceCreateInfo, *mut XrInstance) -> XrResult;
 type PfnXrDestroyInstance = unsafe extern "system" fn(XrInstance) -> XrResult;
@@ -469,6 +467,49 @@ mod tests {
             assert_eq!(
                 xrGetInstanceProcAddr(ptr::null_mut(), proc_name.as_ptr(), &mut proc),
                 XR_ERROR_HANDLE_INVALID
+            );
+        }
+    }
+
+    #[test]
+    fn loader_runtime_negotiation_validates_structs_and_returns_dispatch() {
+        let loader = XrNegotiateLoaderInfo {
+            struct_type: XR_LOADER_INTERFACE_STRUCT_LOADER_INFO,
+            struct_version: XR_LOADER_INFO_STRUCT_VERSION,
+            struct_size: size_of::<XrNegotiateLoaderInfo>(),
+            min_interface_version: 1,
+            max_interface_version: 1,
+            min_api_version: XR_API_VERSION_1_0_0,
+            max_api_version: XR_API_VERSION_1_0_0,
+        };
+        let mut request = XrNegotiateRuntimeRequest {
+            struct_type: XR_LOADER_INTERFACE_STRUCT_RUNTIME_REQUEST,
+            struct_version: XR_RUNTIME_INFO_STRUCT_VERSION,
+            struct_size: size_of::<XrNegotiateRuntimeRequest>(),
+            runtime_interface_version: 0,
+            runtime_api_version: 0,
+            get_instance_proc_addr: xrGetInstanceProcAddr,
+        };
+        unsafe {
+            assert_eq!(
+                xrNegotiateLoaderRuntimeInterface(&loader, &mut request),
+                XR_SUCCESS
+            );
+            assert_eq!(request.runtime_interface_version, 1);
+            assert_eq!(request.runtime_api_version, XR_API_VERSION_1_0_0);
+
+            let mut bad_loader = loader;
+            bad_loader.struct_size -= 1;
+            assert_eq!(
+                xrNegotiateLoaderRuntimeInterface(&bad_loader, &mut request),
+                XR_ERROR_INITIALIZATION_FAILED
+            );
+
+            let mut incompatible = loader;
+            incompatible.min_interface_version = 2;
+            assert_eq!(
+                xrNegotiateLoaderRuntimeInterface(&incompatible, &mut request),
+                XR_ERROR_INITIALIZATION_FAILED
             );
         }
     }
