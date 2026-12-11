@@ -1,49 +1,26 @@
-//! SS_META native library – minimal JNI prototype.
-//!
-//! Provides only version and status strings. No graphics, Vulkan, OpenXR,
-//! emulation, or compatibility engine code.
+//! SS_META / VTA native library 0.2.0
 
-use jni::JNIEnv;
-use jni::objects::{JClass, JString};
-use jni::sys::jstring;
+pub mod android;
+pub mod graphics;
+pub mod input;
+pub mod meta;
+pub mod runtime;
 
-/// Build / version identification returned to Java.
-const NATIVE_VERSION: &str = "ssmeta-native 0.1.0 (prototype)";
-
-/// Short status string.
-const NATIVE_STATUS: &str = "ready";
-
-/// JNI entry: returns the native version string.
-///
-/// Java signature:
-///   private static native String nativeGetVersion();
-#[no_mangle]
-pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeGetVersion(
-    env: JNIEnv,
-    _class: JClass,
-) -> jstring {
-    let output = env
-        .new_string(NATIVE_VERSION)
-        .expect("Failed to create Java string for native version");
-    output.into_raw()
+#[cfg(target_os = "android")]
+fn init_android_log() {
+    use android_logger::Config;
+    android_logger::init_once(
+        Config::default()
+            .with_max_level(log::LevelFilter::Info)
+            .with_tag("VTA"),
+    );
 }
 
-/// JNI entry: returns a short status string.
-///
-/// Java signature:
-///   private static native String nativeGetStatus();
-#[no_mangle]
-pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeGetStatus(
-    env: JNIEnv,
-    _class: JClass,
-) -> jstring {
-    let output = env
-        .new_string(NATIVE_STATUS)
-        .expect("Failed to create Java string for native status");
-    output.into_raw()
-}
+#[cfg(not(target_os = "android"))]
+fn init_android_log() {}
 
-// Suppress unused import warnings in some toolchains; JString is kept for
-// future expansion of the JNI surface.
-#[allow(dead_code)]
-fn _keep_jstring(_: JString) {}
+#[no_mangle]
+pub extern "C" fn vta_on_load() {
+    init_android_log();
+    log::info!("VTA native library loaded (0.2.0)");
+}
