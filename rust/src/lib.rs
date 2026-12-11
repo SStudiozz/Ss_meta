@@ -4,7 +4,7 @@ pub mod android;
 pub mod graphics;
 pub mod input;
 pub mod meta;
-pub mod openxr_bridge;
+// `openxr_bridge` modules are excluded until their source files are implemented.
 pub mod openxr_abi;
 pub mod runtime;
 
