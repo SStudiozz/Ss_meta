@@ -38,6 +38,27 @@ pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeGetSystemPro
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeGetRuntimeSystemProperties(
+    mut env: JNIEnv, _class: JClass,
+) -> jstring {
+    let result = with_engine(|engine| {
+        match engine.active_system_id() {
+            Ok(system_id) => engine.get_system_properties(system_id)
+                .map(|properties| format!(
+                    "system_id={}\n{}\norientation_tracking_supported={}\nposition_tracking_supported={}",
+                    properties.system_id.0,
+                    properties.device.to_text(),
+                    properties.orientation_tracking_supported,
+                    properties.position_tracking_supported
+                ))
+                .unwrap_or_else(|error| format!("system_query_error={}", error)),
+            Err(error) => format!("system_query_error={}", error),
+        }
+    });
+    jstr(&mut env, &result)
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeSetDeviceProfile(
     mut env: JNIEnv, _class: JClass, profile_id: JString,
 ) -> jstring {
