@@ -51,7 +51,7 @@ pub const XR_MAX_APPLICATION_NAME_SIZE: usize = 128;
 pub const XR_MAX_ENGINE_NAME_SIZE: usize = 128;
 pub const XR_MAX_SYSTEM_NAME_SIZE: usize = 256;
 
-const XR_API_VERSION_1_0_0: XrVersion = (1u64 << 48);
+const XR_API_VERSION_1_0_0: XrVersion = 1u64 << 48;
 const XR_NULL_SYSTEM_ID: XrSystemId = 0;
 const HANDLE_TOKEN_SEED: u64 = 0x5353_4d45_5441_0001;
 
@@ -136,6 +136,15 @@ impl Default for XrSystemProperties {
 }
 
 pub type PfnXrVoidFunction = Option<unsafe extern "system" fn()>;
+type PfnXrGetInstanceProcAddr =
+    unsafe extern "system" fn(XrInstance, *const c_char, *mut PfnXrVoidFunction) -> XrResult;
+type PfnXrCreateInstance =
+    unsafe extern "system" fn(*const XrInstanceCreateInfo, *mut XrInstance) -> XrResult;
+type PfnXrDestroyInstance = unsafe extern "system" fn(XrInstance) -> XrResult;
+type PfnXrGetSystem =
+    unsafe extern "system" fn(XrInstance, *const XrSystemGetInfo, *mut XrSystemId) -> XrResult;
+type PfnXrGetSystemProperties =
+    unsafe extern "system" fn(XrInstance, XrSystemId, *mut XrSystemProperties) -> XrResult;
 
 struct HandleStorage {
     _token: u64,
@@ -198,9 +207,10 @@ pub unsafe extern "system" fn xrCreateInstance(
     {
         return XR_ERROR_VALIDATION_FAILURE;
     }
-    if info.application_info.api_version == 0
-        || info.application_info.api_version > XR_API_VERSION_1_0_0
-    {
+    let requested_api_version = info.application_info.api_version;
+    let requested_major = requested_api_version >> 48;
+    let requested_minor = (requested_api_version >> 32) & 0xffff;
+    if requested_api_version == 0 || requested_major != 1 || requested_minor != 0 {
         return XR_ERROR_API_VERSION_UNSUPPORTED;
     }
     if info.enabled_api_layer_count > 0 {
@@ -341,11 +351,11 @@ pub unsafe extern "system" fn xrGetInstanceProcAddr(
 
     let command = CStr::from_ptr(name).to_bytes();
     let function = match command {
-        b"xrGetInstanceProcAddr" => make_proc(xrGetInstanceProcAddr as unsafe extern "system" fn(_, _, _) -> _),
-        b"xrCreateInstance" => make_proc(xrCreateInstance as unsafe extern "system" fn(_, _) -> _),
-        b"xrDestroyInstance" => make_proc(xrDestroyInstance as unsafe extern "system" fn(_) -> _),
-        b"xrGetSystem" => make_proc(xrGetSystem as unsafe extern "system" fn(_, _, _) -> _),
-        b"xrGetSystemProperties" => make_proc(xrGetSystemProperties as unsafe extern "system" fn(_, _, _) -> _),
+        b"xrGetInstanceProcAddr" => make_proc(xrGetInstanceProcAddr as PfnXrGetInstanceProcAddr),
+        b"xrCreateInstance" => make_proc(xrCreateInstance as PfnXrCreateInstance),
+        b"xrDestroyInstance" => make_proc(xrDestroyInstance as PfnXrDestroyInstance),
+        b"xrGetSystem" => make_proc(xrGetSystem as PfnXrGetSystem),
+        b"xrGetSystemProperties" => make_proc(xrGetSystemProperties as PfnXrGetSystemProperties),
         _ => return XR_ERROR_FUNCTION_UNSUPPORTED,
     };
     *function_out = function;
@@ -385,7 +395,14 @@ mod tests {
 
     #[test]
     fn openxr_core_system_query_uses_c_layout_and_validates_handles() {
-        assert_eq!(size_of::<XrSystemGetInfo>(), 24);
+        assert_eq!(
+            size_of::<XrSystemGetInfo>(),
+            if cfg!(target_pointer_width = "64") { 24 } else { 12 }
+        );
+        assert_eq!(
+            size_of::<XrSystemProperties>(),
+            if cfg!(target_pointer_width = "64") { 304 } else { 296 }
+        );
         assert_eq!(size_of::<XrSystemGraphicsProperties>(), 12);
         assert_eq!(size_of::<XrSystemTrackingProperties>(), 8);
         assert_eq!(XR_MAX_SYSTEM_NAME_SIZE, 256);
