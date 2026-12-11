@@ -22,6 +22,7 @@ public final class SettingsManager {
     private static final String KEY_PREFER_ARM64 = "prefer_arm64";
     private static final String KEY_ANALYTICS_ENABLED = "analytics_enabled";
     private static final String KEY_CRASH_REPORTS = "crash_reports";
+    private static final String KEY_DEVICE_PROFILE = "virtual_device_profile";
 
     private SettingsManager() {
     }
@@ -120,6 +121,21 @@ public final class SettingsManager {
     public static void setPreferArm64(Context context, boolean enabled) {
         prefs(context).edit().putBoolean(KEY_PREFER_ARM64, enabled).apply();
         Logger.info("SettingsManager", "Prefer ARM64: " + enabled);
+    }
+
+    public static String getDeviceProfile(Context context) {
+        return prefs(context).getString(KEY_DEVICE_PROFILE, "quest2");
+    }
+
+    public static void setDeviceProfile(Context context, String profileId) {
+        if (profileId == null || !(profileId.equals("quest2") || profileId.equals("quest_pro")
+                || profileId.equals("quest3") || profileId.equals("quest3s"))) {
+            Logger.warn("SettingsManager", "Rejected unknown virtual device profile");
+            return;
+        }
+        prefs(context).edit().putString(KEY_DEVICE_PROFILE, profileId).apply();
+        String result = NativeBridge.setDeviceProfile(profileId);
+        Logger.info("SettingsManager", "Virtual device profile: " + result);
     }
 
     public static boolean isAnalyticsEnabled(Context context) {
