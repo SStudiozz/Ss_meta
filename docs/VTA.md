@@ -16,9 +16,9 @@ Importing an APK does not install or launch it. Split-package handling, app exec
 
 ## Native input
 
-The Rust input subsystem contains normalized left/right stick state, button state, and quaternion-based orientation calculations. Android's \`TYPE_ROTATION_VECTOR\` sensor can feed orientation samples into that internal state when enabled.
+The Rust input subsystem contains normalized left/right stick state, button state, and quaternion-based orientation calculations. Android's `TYPE_ROTATION_VECTOR` sensor can feed orientation samples into that internal state when enabled.
 
-This input path is not yet connected to an OpenXR \`xrLocateViews\` / action-state implementation or an Android compositor. Position tracking, hand tracking, controller hardware emulation, and game-facing touch overlays remain unimplemented.
+This input path is not yet connected to an OpenXR `xrLocateViews` / action-state implementation or an Android compositor. Position tracking, hand tracking, controller hardware emulation, and game-facing touch overlays remain unimplemented.
 
 ## OpenXR ABI subset
 
@@ -34,7 +34,7 @@ The Vulkan and OpenGL ES code currently selects a preferred backend and records 
 
 The Quest 2, Quest Pro, Quest 3, and Quest 3S profiles are local VTA metadata only. They do not:
 
-- change Android's real \`Build.*\` properties;
+- change Android's real `Build.*` properties;
 - generate a serial number, account identity, or attestation;
 - impersonate a headset over Bluetooth;
 - register the phone with Meta; or
@@ -48,8 +48,8 @@ The Diagnostics screen performs a short, passive BLE scan. It displays names, si
 
 Run native tests with:
 
-\`\`\`bash
+```bash
 cargo test --manifest-path rust/Cargo.toml
-\`\`\`
+```
 
 Tests cover the local engine lifecycle, internal session-state transitions, input normalization, motion math, profile selection, extension metadata, and the currently implemented OpenXR ABI subset. Passing these tests does not demonstrate Quest APK execution or system-runtime compatibility.
