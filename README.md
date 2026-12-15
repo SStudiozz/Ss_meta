@@ -22,14 +22,14 @@ The project currently provides a local APK inventory, a local virtual-device pro
 
 ## Build
 
-The Android project targets Android 5.0+ and packages ARM64 (\`arm64-v8a\`) and ARM32 (\`armeabi-v7a\`) native libraries.
+The Android project targets Android 5.0+ and packages ARM64 (`arm64-v8a`) and ARM32 (`armeabi-v7a`) native libraries.
 
 The CI workflow builds a debug APK and runs native Rust tests:
 
-\`\`\`bash
+```bash
 cargo test --manifest-path rust/Cargo.toml
 ./gradlew assembleDebug
-\`\`\`
+```
 
 The GitHub Actions workflow also uploads the debug APK as an artifact.
 
