@@ -139,10 +139,10 @@ fn virtual_device_identity_profiles_are_selectable() {
 }
 
 #[test]
-fn virtual_device_identity_defaults_to_quest2() {
+fn virtual_device_identity_defaults_to_quest3() {
     use ssmeta_native::meta::{DeviceProfile, VirtualDeviceIdentity};
     let identity = VirtualDeviceIdentity::default();
-    assert_eq!(identity.profile, DeviceProfile::Quest2);
+    assert_eq!(identity.profile, DeviceProfile::Quest3);
     assert_eq!(identity.runtime_version, env!("CARGO_PKG_VERSION"));
 }
 
@@ -177,7 +177,7 @@ fn system_query_requires_active_instance_and_matching_handle() {
         let id = engine.active_system_id().unwrap();
         let props = engine.get_system_properties(id).unwrap();
         assert_eq!(props.system_id, id);
-        assert_eq!(props.device.profile_id, "quest2");
+        assert_eq!(props.device.profile_id, "quest3");
         assert!(props.orientation_tracking_supported);
         assert!(!props.position_tracking_supported);
         assert_eq!(
