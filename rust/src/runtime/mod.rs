@@ -70,10 +70,12 @@ impl Engine {
         if instance.system_id != system_id {
             return Err(SystemQueryError::InvalidSystemId);
         }
+        let orientation_tracking_supported =
+            crate::input::with_input(|input| input.profile.motion_enabled);
         Ok(RuntimeSystemProperties {
             system_id,
             device: self.system_properties(),
-            orientation_tracking_supported: true,
+            orientation_tracking_supported,
             position_tracking_supported: false,
         })
     }

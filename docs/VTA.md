@@ -1,33 +1,55 @@
-# VTA 0.4.0 — OpenXR → Vulkan/GLES + Meta → phone
+# VTA architecture and implementation status
 
-## OpenXR-shaped graphics path
-- `openxr_bridge`: mono view, swapchain, frame wait/begin/end, composition layers
-- `graphics::VulkanPath` / `GlesPath`: select → attach ANativeWindow → try device/context
-- `XR_KHR_vulkan_enable` → VkSurfaceKHR(ANativeWindow)
-- `XR_KHR_opengl_es_enable` → EGLSurface(ANativeWindow)
+VTA is the Rust component inside SS_META. It is an experimental, in-process compatibility foundation, not a complete Quest runtime.
 
-GPU create is **not linked** — `try_init` never fakes success.
+## Android host
 
-## Meta → phone
-| Meta idea | Phone |
-|-----------|-------|
-| Head tracking | Rotation vector |
-| Controllers | Virtual sticks/buttons |
-| Hand / boundary / passthrough / foveation | Unavailable |
-| Stereo views | Forced mono |
+The Android app currently provides:
+
+- A private APK inventory. It imports a user-selected APK, reads its package name/version/label, displays the record, and supports removing the stored copy.
+- A confirmation setting and background import worker so large files do not block the UI thread.
+- A local Quest profile selector. The selected profile is descriptive metadata scoped to VTA.
+- A passive BLE diagnostic scan that displays advertised names, RSSI, and service UUIDs.
+- An optional Android rotation-vector sensor feed into VTA's internal orientation input while the home screen is active.
+
+Importing an APK does not install or launch it. Split-package handling, app execution, and compatibility translation are not implemented.
+
+## Native input
+
+The Rust input subsystem contains normalized left/right stick state, button state, and quaternion-based orientation calculations. Android's `TYPE_ROTATION_VECTOR` sensor can feed orientation samples into that internal state when enabled.
+
+This input path is not yet connected to an OpenXR `xrLocateViews` / action-state implementation or an Android compositor. Position tracking, hand tracking, controller hardware emulation, and game-facing touch overlays remain unimplemented.
+
+## OpenXR ABI subset
+
+The native library contains a limited OpenXR-shaped C ABI subset for loader negotiation, instance creation/destruction, system lookup, system properties, and procedure lookup. It intentionally reports no graphics limits or tracking capability through the C ABI.
+
+The subset is not yet a complete, installable Android OpenXR runtime. Runtime package discovery/manifest registration, full command coverage, session/view/action APIs, graphics binding, and Android loader end-to-end tests are still missing. Merely packaging the library in the SS_META APK does not make other apps discover it as their OpenXR runtime.
+
+## Graphics
+
+The Vulkan and OpenGL ES code currently selects a preferred backend and records initialization failures. It does not yet create a Vulkan device, EGL context, Android native surface, or swapchain. A selected backend is not the same as a working GPU path.
+
+## Local Quest profiles
+
+The Quest 2, Quest Pro, Quest 3, and Quest 3S profiles are local VTA metadata only. They do not:
+
+- change Android's real `Build.*` properties;
+- generate a serial number, account identity, or attestation;
+- impersonate a headset over Bluetooth;
+- register the phone with Meta; or
+- grant access to Store purchases or protected APK downloads.
+
+## Bluetooth diagnostics
+
+The Diagnostics screen performs a short, passive BLE scan. It displays names, signal strength, and service UUIDs when advertised. A device address is used only in memory to de-duplicate results; it is not displayed or saved. The scanner does not pair, connect to GATT, or advertise a fabricated device identity.
+
+## Tests
+
+Run native tests with:
 
 ```bash
-cd rust && cargo test
+cargo test --manifest-path rust/Cargo.toml
 ```
 
-
-## App-local OpenXR C ABI prototype
-
-The Rust library now exports a small OpenXR 1.0-shaped C ABI subset: `xrCreateInstance`, `xrDestroyInstance`, `xrGetInstanceProcAddr`, `xrGetSystem`, and `xrGetSystemProperties`. The C structure field order and constants follow the Khronos OpenXR-SDK header.
-
-This is not yet a loader-discoverable OpenXR runtime: runtime JSON discovery and loader/runtime negotiation are not implemented. It also deliberately reports zero graphics limits and no tracking capability because there is not yet a connected Android compositor/swapchain or end-to-end sensor path. The local Quest profile name is descriptive only; vendor ID remains zero and no Meta account, device attestation, or server identity is claimed.
-
-
-## Components not yet compiled into the native API
-
-The current branch does not contain the source modules for the touch-controller editor, phone sensor/view conversion, or the frame/composition/swapchain bridge. Those unfinished modules are intentionally not exported by the crate until their implementations exist. Vulkan and GLES selection are state-only; surface attachment and device/context creation return explicit `NotImplemented` errors.
+Tests cover the local engine lifecycle, internal session-state transitions, input normalization, motion math, profile selection, extension metadata, and the currently implemented OpenXR ABI subset. Passing these tests does not demonstrate Quest APK execution or system-runtime compatibility.

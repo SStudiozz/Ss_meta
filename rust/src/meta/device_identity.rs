@@ -99,6 +99,6 @@ impl VirtualDeviceIdentity {
 
 impl Default for VirtualDeviceIdentity {
     fn default() -> Self {
-        Self::new(DeviceProfile::Quest2)
+        Self::new(DeviceProfile::Quest3)
     }
 }

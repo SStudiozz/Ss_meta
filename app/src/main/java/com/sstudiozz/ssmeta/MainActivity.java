@@ -7,16 +7,23 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
+import androidx.core.content.ContextCompat;
 
-/** Main screen for the local package inventory and VTA diagnostics. */
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Home screen for the local package inventory and VTA prototype. */
 public class MainActivity extends AppCompatActivity {
 
     private static final String TAG = "MainActivity";
@@ -24,18 +31,21 @@ public class MainActivity extends AppCompatActivity {
     private TextView statusNative;
     private TextView libraryTitle;
     private TextView libraryItems;
+    private TextView libraryMessage;
+    private LinearLayout libraryEntries;
+    private Button btnImport;
     private ActivityResultLauncher<String[]> apkPicker;
+    private final ExecutorService importExecutor = Executors.newSingleThreadExecutor();
+    private PhoneMotionInput phoneMotionInput;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
+        phoneMotionInput = new PhoneMotionInput(this);
         apkPicker = registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
-            if (uri == null) return;
-            LocalPackageLibrary.ImportResult result = LocalPackageLibrary.importArchive(this, uri);
-            Toast.makeText(this, result.message, Toast.LENGTH_LONG).show();
-            if (result.success) updateLibrary();
+            if (uri != null) importArchiveInBackground(uri);
         });
 
         Toolbar toolbar = findViewById(R.id.toolbar);
@@ -47,8 +57,10 @@ public class MainActivity extends AppCompatActivity {
         statusNative = findViewById(R.id.status_native);
         libraryTitle = findViewById(R.id.empty_state_title);
         libraryItems = findViewById(R.id.library_items);
+        libraryMessage = findViewById(R.id.library_message);
+        libraryEntries = findViewById(R.id.library_entries);
         TextView emptySubtitle = findViewById(R.id.empty_state_subtitle);
-        Button btnImport = findViewById(R.id.btn_import);
+        btnImport = findViewById(R.id.btn_import);
         Button btnDiagnostics = findViewById(R.id.btn_diagnostics);
         Button btnSettings = findViewById(R.id.btn_settings);
 
@@ -67,8 +79,37 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        applyKeepScreenOn();
         updateNativeStatus();
         updateLibrary();
+        if (SettingsManager.isMotionInputEnabled(this)) {
+            if (!phoneMotionInput.start()) {
+                Logger.warn(TAG, "Phone rotation-vector sensor is not available");
+            }
+        } else {
+            phoneMotionInput.stop();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        phoneMotionInput.stop();
+        getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        importExecutor.shutdown();
+        super.onDestroy();
+    }
+
+    private void applyKeepScreenOn() {
+        if (SettingsManager.isKeepScreenOn(this)) {
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } else {
+            getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
     }
 
     private void updateNativeStatus() {
@@ -84,26 +125,109 @@ public class MainActivity extends AppCompatActivity {
 
         if (loaded) {
             statusNative.setText(getString(R.string.native_status_ok, version, status));
-            statusNative.setTextColor(getResources().getColor(R.color.status_ok, getTheme()));
+            statusNative.setTextColor(ContextCompat.getColor(this, R.color.status_ok));
         } else {
             String err = NativeBridge.getLoadError();
             if (err == null) err = "not attempted";
             statusNative.setText(getString(R.string.native_status_fail, err));
-            statusNative.setTextColor(getResources().getColor(R.color.status_error, getTheme()));
+            statusNative.setTextColor(ContextCompat.getColor(this, R.color.status_error));
         }
     }
 
     private void updateLibrary() {
-        int count = LocalPackageLibrary.getCount(this);
-        libraryTitle.setText(count == 0
-                ? R.string.empty_library_title
-                : getString(R.string.local_library_count, count));
-        libraryItems.setText(LocalPackageLibrary.getSummary(this));
+        List<LocalPackageLibrary.PackageEntry> entries = LocalPackageLibrary.getEntries(this);
+        int count = entries.size();
+        if (count == 0) {
+            libraryTitle.setText(R.string.empty_library_title);
+        } else {
+            libraryTitle.setText(getString(R.string.local_library_count, count));
+        }
+        libraryItems.setText(count == 0
+                ? R.string.local_library_empty : R.string.local_library_manage_hint);
+        libraryEntries.removeAllViews();
+
+        for (LocalPackageLibrary.PackageEntry entry : entries) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setPadding(0, 8, 0, 8);
+
+            TextView details = new TextView(this);
+            details.setText(entry.name + "\n" + entry.packageName
+                    + " · v" + entry.version + " · " + entry.getFormattedSize());
+            details.setTextColor(ContextCompat.getColor(this, R.color.primary_text));
+            details.setTextSize(12f);
+            details.setPadding(0, 0, 8, 0);
+            row.addView(details, new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+            Button remove = new Button(this);
+            remove.setText(R.string.remove);
+            remove.setTextAllCaps(false);
+            remove.setOnClickListener(v -> confirmRemove(entry));
+            row.addView(remove, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT));
+            libraryEntries.addView(row);
+            View divider = new View(this);
+            divider.setBackgroundColor(ContextCompat.getColor(this, R.color.divider));
+            libraryEntries.addView(divider, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, 1));
+        }
+    }
+
+    private void confirmRemove(LocalPackageLibrary.PackageEntry entry) {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.remove_local_package)
+                .setMessage(getString(R.string.remove_local_package_message, entry.name))
+                .setPositiveButton(R.string.remove, (dialog, which) -> {
+                    if (LocalPackageLibrary.remove(this, entry)) {
+                        libraryMessage.setText(R.string.local_package_removed);
+                        updateLibrary();
+                    } else {
+                        Toast.makeText(this, R.string.remove_local_package_failed,
+                                Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private void onImportClicked() {
+        if (SettingsManager.isConfirmImport(this)) {
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.import_confirm_title)
+                    .setMessage(R.string.import_confirm_message)
+                    .setPositiveButton(R.string.continue_label, (dialog, which) -> launchPicker())
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show();
+        } else {
+            launchPicker();
+        }
+    }
+
+    private void launchPicker() {
         Logger.info(TAG, "Opening Android document picker for a local APK");
-        apkPicker.launch(new String[]{"application/vnd.android.package-archive", "application/octet-stream"});
+        apkPicker.launch(new String[]{
+                "application/vnd.android.package-archive",
+                "application/octet-stream"
+        });
+    }
+
+    private void importArchiveInBackground(Uri uri) {
+        btnImport.setEnabled(false);
+        libraryMessage.setText(R.string.importing_apk);
+        importExecutor.execute(() -> {
+            LocalPackageLibrary.ImportResult result =
+                    LocalPackageLibrary.importArchive(getApplicationContext(), uri);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                btnImport.setEnabled(true);
+                libraryMessage.setText(result.message);
+                Toast.makeText(this, result.message, Toast.LENGTH_LONG).show();
+                if (result.success) updateLibrary();
+            });
+        });
     }
 
     @Override

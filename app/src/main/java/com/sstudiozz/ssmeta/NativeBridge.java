@@ -23,6 +23,9 @@ public final class NativeBridge {
 
     private NativeBridge() {}
 
+    /** Reports the result of the one-time static library load attempt. */
+    public static boolean loadLibrary() { return libraryLoaded; }
+
     public static boolean isLibraryLoaded() { return libraryLoaded; }
     public static String getLoadError() { return loadError; }
 

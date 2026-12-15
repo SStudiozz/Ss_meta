@@ -3,29 +3,21 @@ package com.sstudiozz.ssmeta;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-/**
- * Persistent application settings.
- * Appearance/theme removed. Keys ready for future engine wiring.
- */
+/** Persistent settings for features that are currently implemented. */
 public final class SettingsManager {
 
     private static final String PREFS_NAME = "ssmeta_settings";
-
     private static final String KEY_LOG_LEVEL = "log_level";
     private static final String KEY_LOG_TO_FILE = "log_to_file";
     private static final String KEY_LOG_RETENTION_DAYS = "log_retention_days";
     private static final String KEY_VERBOSE_DIAGNOSTICS = "verbose_diagnostics";
     private static final String KEY_SHOW_NATIVE_STATUS = "show_native_status";
     private static final String KEY_CONFIRM_IMPORT = "confirm_import";
-    private static final String KEY_AUTO_SCAN_LIBRARY = "auto_scan_library";
     private static final String KEY_KEEP_SCREEN_ON = "keep_screen_on";
-    private static final String KEY_PREFER_ARM64 = "prefer_arm64";
-    private static final String KEY_ANALYTICS_ENABLED = "analytics_enabled";
-    private static final String KEY_CRASH_REPORTS = "crash_reports";
+    private static final String KEY_MOTION_INPUT_ENABLED = "motion_input_enabled";
     private static final String KEY_DEVICE_PROFILE = "virtual_device_profile";
 
-    private SettingsManager() {
-    }
+    private SettingsManager() {}
 
     private static SharedPreferences prefs(Context context) {
         return context.getApplicationContext()
@@ -36,16 +28,25 @@ public final class SettingsManager {
         return prefs(context).getString(KEY_LOG_LEVEL, LogEntry.Level.INFO.name());
     }
 
+    public static LogEntry.Level getEffectiveLogLevel(Context context) {
+        if (isVerboseDiagnostics(context)) return LogEntry.Level.DEBUG;
+        try {
+            return LogEntry.Level.valueOf(getLogLevel(context));
+        } catch (Exception ignored) {
+            return LogEntry.Level.INFO;
+        }
+    }
+
     public static void setLogLevel(Context context, String levelName) {
-        if (levelName == null) {
-            levelName = LogEntry.Level.INFO.name();
+        LogEntry.Level parsed;
+        try {
+            parsed = LogEntry.Level.valueOf(levelName);
+        } catch (Exception ignored) {
+            parsed = LogEntry.Level.INFO;
+            levelName = parsed.name();
         }
         prefs(context).edit().putString(KEY_LOG_LEVEL, levelName).apply();
-        try {
-            Logger.setMinLevel(LogEntry.Level.valueOf(levelName));
-        } catch (IllegalArgumentException e) {
-            Logger.warn("SettingsManager", "Unknown log level: " + levelName);
-        }
+        if (!isVerboseDiagnostics(context)) Logger.setMinLevel(parsed);
         Logger.info("SettingsManager", "Log level set to " + levelName);
     }
 
@@ -63,9 +64,9 @@ public final class SettingsManager {
     }
 
     public static void setLogRetentionDays(Context context, int days) {
-        if (days < 1) days = 1;
-        if (days > 90) days = 90;
+        days = Math.max(1, Math.min(days, 90));
         prefs(context).edit().putInt(KEY_LOG_RETENTION_DAYS, days).apply();
+        Logger.cleanupExpiredLogs();
         Logger.info("SettingsManager", "Log retention days: " + days);
     }
 
@@ -75,6 +76,7 @@ public final class SettingsManager {
 
     public static void setVerboseDiagnostics(Context context, boolean enabled) {
         prefs(context).edit().putBoolean(KEY_VERBOSE_DIAGNOSTICS, enabled).apply();
+        Logger.setMinLevel(getEffectiveLogLevel(context));
         Logger.info("SettingsManager", "Verbose diagnostics: " + enabled);
     }
 
@@ -96,15 +98,6 @@ public final class SettingsManager {
         Logger.info("SettingsManager", "Confirm import: " + enabled);
     }
 
-    public static boolean isAutoScanLibrary(Context context) {
-        return prefs(context).getBoolean(KEY_AUTO_SCAN_LIBRARY, false);
-    }
-
-    public static void setAutoScanLibrary(Context context, boolean enabled) {
-        prefs(context).edit().putBoolean(KEY_AUTO_SCAN_LIBRARY, enabled).apply();
-        Logger.info("SettingsManager", "Auto-scan library: " + enabled);
-    }
-
     public static boolean isKeepScreenOn(Context context) {
         return prefs(context).getBoolean(KEY_KEEP_SCREEN_ON, false);
     }
@@ -114,17 +107,17 @@ public final class SettingsManager {
         Logger.info("SettingsManager", "Keep screen on: " + enabled);
     }
 
-    public static boolean isPreferArm64(Context context) {
-        return prefs(context).getBoolean(KEY_PREFER_ARM64, true);
+    public static boolean isMotionInputEnabled(Context context) {
+        return prefs(context).getBoolean(KEY_MOTION_INPUT_ENABLED, false);
     }
 
-    public static void setPreferArm64(Context context, boolean enabled) {
-        prefs(context).edit().putBoolean(KEY_PREFER_ARM64, enabled).apply();
-        Logger.info("SettingsManager", "Prefer ARM64: " + enabled);
+    public static void setMotionInputEnabled(Context context, boolean enabled) {
+        prefs(context).edit().putBoolean(KEY_MOTION_INPUT_ENABLED, enabled).apply();
+        Logger.info("SettingsManager", "Phone orientation input: " + enabled);
     }
 
     public static String getDeviceProfile(Context context) {
-        return prefs(context).getString(KEY_DEVICE_PROFILE, "quest2");
+        return prefs(context).getString(KEY_DEVICE_PROFILE, "quest3");
     }
 
     public static void setDeviceProfile(Context context, String profileId) {
@@ -136,23 +129,5 @@ public final class SettingsManager {
         prefs(context).edit().putString(KEY_DEVICE_PROFILE, profileId).apply();
         String result = NativeBridge.setDeviceProfile(profileId);
         Logger.info("SettingsManager", "Virtual device profile: " + result);
-    }
-
-    public static boolean isAnalyticsEnabled(Context context) {
-        return false;
-    }
-
-    public static void setAnalyticsEnabled(Context context, boolean enabled) {
-        prefs(context).edit().putBoolean(KEY_ANALYTICS_ENABLED, false).apply();
-        Logger.info("SettingsManager", "Analytics not implemented; forced off");
-    }
-
-    public static boolean isCrashReportsEnabled(Context context) {
-        return false;
-    }
-
-    public static void setCrashReportsEnabled(Context context, boolean enabled) {
-        prefs(context).edit().putBoolean(KEY_CRASH_REPORTS, false).apply();
-        Logger.info("SettingsManager", "Crash reports not implemented; forced off");
     }
 }

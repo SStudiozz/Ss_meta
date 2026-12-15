@@ -616,7 +616,7 @@ mod tests {
             assert_eq!(properties.system_id, system_id);
             assert_eq!(
                 CStr::from_ptr(properties.system_name.as_ptr()).to_str().unwrap(),
-                "Meta Quest 2"
+                "Meta Quest 3"
             );
             assert_eq!(properties.vendor_id, 0);
             assert_eq!(properties.graphics_properties.max_layer_count, 0);
@@ -636,7 +636,7 @@ mod tests {
                 XR_ERROR_FORM_FACTOR_UNSUPPORTED
             );
 
-            let proc_name = CStr::from_bytes_with_nul(b"xrGetSystem\\0").unwrap();
+            let proc_name = CStr::from_bytes_with_nul(b"xrGetSystem\0").unwrap();
             let mut proc: PfnXrVoidFunction = None;
             assert_eq!(
                 xrGetInstanceProcAddr(instance, proc_name.as_ptr(), &mut proc),
