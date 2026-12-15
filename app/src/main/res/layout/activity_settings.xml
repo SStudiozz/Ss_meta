@@ -62,12 +62,6 @@
                     <androidx.appcompat.widget.SwitchCompat android:id="@+id/switch_confirm_import" android:layout_width="wrap_content" android:layout_height="wrap_content" />
                 </LinearLayout>
                 <TextView style="@style/SsMeta.SettingsHint" android:text="@string/confirm_import_hint" />
-                <View style="@style/SsMeta.Divider" />
-                <LinearLayout style="@style/SsMeta.SwitchRow">
-                    <TextView style="@style/SsMeta.SwitchLabel" android:text="@string/auto_scan_label" android:layout_weight="1" />
-                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/switch_auto_scan" android:layout_width="wrap_content" android:layout_height="wrap_content" />
-                </LinearLayout>
-                <TextView style="@style/SsMeta.SettingsHint" android:text="@string/auto_scan_hint" />
             </LinearLayout>
 
             <TextView style="@style/SsMeta.SectionHeader" android:text="@string/section_runtime" />
@@ -79,31 +73,21 @@
                 <TextView android:id="@+id/text_device_identity" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/secondary_text" android:textSize="12sp" android:fontFamily="monospace" android:lineSpacingExtra="3dp" android:text="@string/identity_not_loaded" />
                 <View style="@style/SsMeta.Divider" />
                 <LinearLayout style="@style/SsMeta.SwitchRow">
+                    <TextView style="@style/SsMeta.SwitchLabel" android:text="@string/phone_motion_input_label" android:layout_weight="1" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/switch_motion_input" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+                <TextView style="@style/SsMeta.SettingsHint" android:text="@string/phone_motion_input_hint" />
+                <View style="@style/SsMeta.Divider" />
+                <LinearLayout style="@style/SsMeta.SwitchRow">
                     <TextView style="@style/SsMeta.SwitchLabel" android:text="@string/keep_screen_on_label" android:layout_weight="1" />
                     <androidx.appcompat.widget.SwitchCompat android:id="@+id/switch_keep_screen_on" android:layout_width="wrap_content" android:layout_height="wrap_content" />
                 </LinearLayout>
                 <TextView style="@style/SsMeta.SettingsHint" android:text="@string/keep_screen_on_hint" />
-                <View style="@style/SsMeta.Divider" />
-                <LinearLayout style="@style/SsMeta.SwitchRow">
-                    <TextView style="@style/SsMeta.SwitchLabel" android:text="@string/prefer_arm64_label" android:layout_weight="1" />
-                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/switch_prefer_arm64" android:layout_width="wrap_content" android:layout_height="wrap_content" />
-                </LinearLayout>
-                <TextView style="@style/SsMeta.SettingsHint" android:text="@string/prefer_arm64_hint" />
             </LinearLayout>
 
             <TextView style="@style/SsMeta.SectionHeader" android:text="@string/section_privacy" />
             <LinearLayout style="@style/SsMeta.SettingsBlock">
-                <LinearLayout style="@style/SsMeta.SwitchRow">
-                    <TextView style="@style/SsMeta.SwitchLabel" android:text="@string/analytics_label" android:layout_weight="1" />
-                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/switch_analytics" android:layout_width="wrap_content" android:layout_height="wrap_content" android:enabled="false" />
-                </LinearLayout>
-                <TextView style="@style/SsMeta.SettingsHint" android:text="@string/analytics_hint" />
-                <View style="@style/SsMeta.Divider" />
-                <LinearLayout style="@style/SsMeta.SwitchRow">
-                    <TextView style="@style/SsMeta.SwitchLabel" android:text="@string/crash_reports_label" android:layout_weight="1" />
-                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/switch_crash_reports" android:layout_width="wrap_content" android:layout_height="wrap_content" android:enabled="false" />
-                </LinearLayout>
-                <TextView style="@style/SsMeta.SettingsHint" android:text="@string/crash_reports_hint" />
+                <TextView style="@style/SsMeta.SettingsHint" android:text="@string/privacy_summary" />
             </LinearLayout>
 
             <TextView style="@style/SsMeta.SectionHeader" android:text="@string/section_about" />
