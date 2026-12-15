@@ -124,7 +124,7 @@ public final class SettingsManager {
     }
 
     public static String getDeviceProfile(Context context) {
-        return prefs(context).getString(KEY_DEVICE_PROFILE, "quest2");
+        return prefs(context).getString(KEY_DEVICE_PROFILE, "quest3");
     }
 
     public static void setDeviceProfile(Context context, String profileId) {
