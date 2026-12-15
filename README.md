@@ -26,3 +26,11 @@ cd rust && cargo test   # 34 tests
 ```
 
 See [docs/VTA.md](docs/VTA.md).
+
+
+## Current Quest reference
+
+- Default local VTA compatibility profile: **Meta Quest 3** (selectable in Settings).
+- BLE diagnostics: passive nearby-advertisement scan, RSSI and service UUID display.
+- BLE diagnostics do not pair, connect, advertise, spoof headset credentials, or register with Meta.
+- The Quest 3 profile is local compatibility metadata, not a complete Quest emulator. Quest APK execution remains unimplemented.
