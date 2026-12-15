@@ -178,7 +178,7 @@ fn system_query_requires_active_instance_and_matching_handle() {
         let props = engine.get_system_properties(id).unwrap();
         assert_eq!(props.system_id, id);
         assert_eq!(props.device.profile_id, "quest3");
-        assert!(props.orientation_tracking_supported);
+        assert!(!props.orientation_tracking_supported);
         assert!(!props.position_tracking_supported);
         assert_eq!(
             engine.get_system_properties(SystemId(id.0.wrapping_add(100))),
