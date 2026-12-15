@@ -9,7 +9,7 @@
     <string name="btn_import">Import local APK</string>
     <string name="btn_diagnostics">Diagnostics</string>
     <string name="btn_settings">Settings</string>
-    <string name="store_access_status_text">Meta Store access: Not connected. Meta\'s public documentation describes downloads through the Meta Horizon app or a Quest headset; it does not document a third-party Android API for downloading a user\'s consumer Store library. The virtual Quest profile in SS_META is local compatibility data only.</string>
+    <string name="store_access_status_text">Meta Store access: Not connected. Meta's public documentation describes downloads through the Meta Horizon app or a Quest headset; it does not document a third-party Android API for downloading a user's consumer Store library. The virtual Quest profile in SS_META is local compatibility data only.</string>
     <string name="native_status_ok">Native: %1$s · %2$s</string>
     <string name="native_status_fail">Native library failed to load (%1$s)</string>
     <string name="section_library">Local package inventory</string>
@@ -27,6 +27,26 @@
     <string name="no_logs_to_export">No log entries to export</string>
     <string name="export_failed">Export failed</string>
     <string name="empty_logs_message">No log entries yet.</string>
+
+    <string name="ble_section_title">Quest 3 reference · Bluetooth LE diagnostics</string>
+    <string name="quest_profile_current">Local VTA target: %1$s. This is a software compatibility profile, not a paired or Meta-registered headset.</string>
+    <string name="ble_ready">BLE scan is ready. Tap below to check permissions and discover nearby BLE advertisements.</string>
+    <string name="ble_scan_button">Scan nearby BLE devices</string>
+    <string name="ble_scan_note">Passive 12-second scan only. SS_META does not pair, connect, advertise, or transmit a Quest identity.</string>
+    <string name="ble_scanning">Scanning nearby BLE advertisements…</string>
+    <string name="ble_scanning_results">Waiting for BLE advertisements…</string>
+    <string name="ble_no_results">No devices discovered in this scan yet.</string>
+    <string name="ble_not_supported">Bluetooth Low Energy is not supported by this device.</string>
+    <string name="ble_adapter_missing">No Bluetooth adapter was found.</string>
+    <string name="ble_disabled">Bluetooth is turned off. Enable Bluetooth in Android settings, then scan again.</string>
+    <string name="ble_scanner_unavailable">Android did not provide a BLE scanner. Check that Bluetooth is on and try again.</string>
+    <string name="ble_permission_denied">Bluetooth permission was not granted. Allow Nearby devices (or Location on Android 11 and older) and try again.</string>
+    <string name="ble_scan_failed">BLE scan failed (error %1$d). Try again after checking Bluetooth settings.</string>
+    <string name="ble_scan_complete">Scan complete: %1$d nearby device(s) found.</string>
+    <string name="ble_unnamed_device">Unnamed BLE device</string>
+    <string name="ble_no_service_uuids">No service UUIDs in advertisement</string>
+    <string name="ble_services_label">Services: </string>
+    <string name="ble_more_results">…and %1$d more device(s). Only the first 8 are shown.</string>
 
     <string name="settings_title">Settings</string>
     <string name="section_logging">Logging</string>
