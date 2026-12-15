@@ -7,6 +7,15 @@
     <string name="local_library_empty">No local APKs imported.</string>
     <string name="local_library_count">%1$d local package(s)</string>
     <string name="btn_import">Import local APK</string>
+    <string name="import_confirm_title">Import this APK?</string>
+    <string name="import_confirm_message">SS_META will copy the selected APK into its private local library and read its package metadata. It will not install or run the app.</string>
+    <string name="continue_label">Continue</string>
+    <string name="importing_apk">Importing and checking APK…</string>
+    <string name="remove">Remove</string>
+    <string name="remove_local_package">Remove local package?</string>
+    <string name="remove_local_package_message">Remove %1$s and delete its private APK copy from SS_META?</string>
+    <string name="local_package_removed">Local package removed.</string>
+    <string name="remove_local_package_failed">Could not remove this local package.</string>
     <string name="btn_diagnostics">Diagnostics</string>
     <string name="btn_settings">Settings</string>
     <string name="store_access_status_text">Meta Store access: Not connected. Meta documentation describes downloads through the Meta Horizon app or a Quest headset; it does not document a third-party Android API for downloading consumer Store libraries owned by a user. The virtual Quest profile in SS_META is local compatibility data only.</string>
@@ -14,7 +23,7 @@
     <string name="native_status_fail">Native library failed to load (%1$s)</string>
     <string name="section_library">Local package inventory</string>
     <string name="section_status">System</string>
-    <string name="dev_status">Prototype foundation · Java host + Rust VTA</string>
+    <string name="dev_status">Local APK inventory + native VTA prototype · Quest app execution is not available yet</string>
 
     <string name="diagnostics_title">Diagnostics</string>
     <string name="clear_logs">Clear</string>
@@ -72,19 +81,14 @@
     <string name="show_native_status_label">Show native status on home</string>
 
     <string name="confirm_import_label">Confirm before import</string>
-    <string name="confirm_import_hint">Confirm before copying a local APK into SS_META.</string>
-    <string name="auto_scan_label">Auto-scan library folder</string>
-    <string name="auto_scan_hint">Local package scanning is not enabled yet.</string>
+    <string name="confirm_import_hint">Show a confirmation before copying an APK into the private library.</string>
+    <string name="phone_motion_input_label">Use phone orientation sensor</string>
+    <string name="phone_motion_input_hint">Feeds rotation-vector orientation into VTA input while the home screen is open. It does not provide positional tracking.</string>
 
     <string name="keep_screen_on_label">Keep screen on</string>
-    <string name="keep_screen_on_hint">Useful during long sessions once runtime exists.</string>
-    <string name="prefer_arm64_label">Prefer ARM64 native path</string>
-    <string name="prefer_arm64_hint">Stored for future multi-ABI runtime selection.</string>
+    <string name="keep_screen_on_hint">Prevents the display from sleeping while SS_META is in the foreground.</string>
 
-    <string name="analytics_label">Usage analytics</string>
-    <string name="analytics_hint">Not implemented. Always off.</string>
-    <string name="crash_reports_label">Crash reports</string>
-    <string name="crash_reports_hint">Not implemented. Always off.</string>
+    <string name="privacy_summary">SS_META does not send usage analytics or crash reports.</string>
 
     <string name="app_version_fmt">App version: %1$s</string>
     <string name="native_version_fmt">Native library: %1$s</string>
