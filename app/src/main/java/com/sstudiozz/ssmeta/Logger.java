@@ -234,7 +234,7 @@ public final class Logger {
         return current;
     }
 
-    private static void cleanupExpiredLogs() {
+    public static void cleanupExpiredLogs() {
         File dir = getLogDirectory();
         if (dir == null || !dir.isDirectory()) return;
         long retentionDays = SettingsManager.getLogRetentionDays(appContext);
