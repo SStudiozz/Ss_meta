@@ -159,6 +159,9 @@ public final class LocalPackageLibrary {
                     PREFS, Context.MODE_PRIVATE);
             boolean saved = preferences.edit().putString(KEY_ITEMS, updated.toString()).commit();
             if (!saved) {
+                // Keep the prior inventory intact if its metadata could not be saved.
+                //noinspection ResultOfMethodCallIgnored
+                destination.delete();
                 return new ImportResult(false, "Could not save the local library index.");
             }
             metadataSaved = true;
