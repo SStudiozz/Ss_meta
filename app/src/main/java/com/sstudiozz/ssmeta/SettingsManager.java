@@ -32,7 +32,7 @@ public final class SettingsManager {
         if (isVerboseDiagnostics(context)) return LogEntry.Level.DEBUG;
         try {
             return LogEntry.Level.valueOf(getLogLevel(context));
-        } catch (IllegalArgumentException ignored) {
+        } catch (Exception ignored) {
             return LogEntry.Level.INFO;
         }
     }
