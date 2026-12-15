@@ -81,6 +81,7 @@ public final class LocalPackageLibrary {
 
         File temporary = new File(directory, "import-" + UUID.randomUUID() + ".part");
         File destination = null;
+        boolean metadataSaved = false;
         try {
             ContentResolver resolver = appContext.getContentResolver();
             InputStream source = resolver.openInputStream(uri);
@@ -158,11 +159,9 @@ public final class LocalPackageLibrary {
                     PREFS, Context.MODE_PRIVATE);
             boolean saved = preferences.edit().putString(KEY_ITEMS, updated.toString()).commit();
             if (!saved) {
-                // Keep the prior inventory intact if its metadata could not be saved.
-                //noinspection ResultOfMethodCallIgnored
-                destination.delete();
                 return new ImportResult(false, "Could not save the local library index.");
             }
+            metadataSaved = true;
 
             for (String oldFileName : replacedFiles) {
                 File oldFile = getStoredFile(appContext, oldFileName);
@@ -172,11 +171,14 @@ public final class LocalPackageLibrary {
                 }
             }
 
-            Logger.info("LocalPackageLibrary",
-                    "Imported local APK metadata: " + info.packageName + " v" + versionCode);
+            Logger.info("LocalPackageLibrary", "Imported a local APK into the private inventory");
             return new ImportResult(true,
                     appName + " added to the local inventory. Install and launch support are not implemented.");
         } catch (Exception e) {
+            if (!metadataSaved && destination != null && destination.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                destination.delete();
+            }
             Logger.error("LocalPackageLibrary", "APK import failed", e);
             return new ImportResult(false, "Import failed: " + e.getClass().getSimpleName());
         } finally {
@@ -226,8 +228,7 @@ public final class LocalPackageLibrary {
         if (!saved) return false;
 
         boolean deleted = file.delete();
-        Logger.info("LocalPackageLibrary",
-                "Removed local inventory entry: " + entry.packageName + " file_deleted=" + deleted);
+        Logger.info("LocalPackageLibrary", "Removed a local inventory entry; file_deleted=" + deleted);
         // The index entry is gone even when Android refuses to reclaim the file.
         return true;
     }
