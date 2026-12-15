@@ -229,7 +229,8 @@ public final class LocalPackageLibrary {
         boolean deleted = file.delete();
         Logger.info("LocalPackageLibrary",
                 "Removed local inventory entry: " + entry.packageName + " file_deleted=" + deleted);
-        return deleted;
+        // The index entry is gone even when Android refuses to reclaim the file.
+        return true;
     }
 
     public static String getSummary(Context context) {
