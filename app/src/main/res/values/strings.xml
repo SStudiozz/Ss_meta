@@ -41,6 +41,7 @@
     <string name="ble_disabled">Bluetooth is turned off. Enable Bluetooth in Android settings, then scan again.</string>
     <string name="ble_scanner_unavailable">Android did not provide a BLE scanner. Check that Bluetooth is on and try again.</string>
     <string name="ble_permission_denied">Bluetooth permission was not granted. Allow Nearby devices (or Location on Android 11 and older) and try again.</string>
+    <string name="ble_location_disabled">Turn on Location Services in Android settings to scan for BLE devices on Android 11 and older.</string>
     <string name="ble_scan_failed">BLE scan failed (error %1$d). Try again after checking Bluetooth settings.</string>
     <string name="ble_scan_complete">Scan complete: %1$d nearby device(s) found.</string>
     <string name="ble_unnamed_device">Unnamed BLE device</string>
