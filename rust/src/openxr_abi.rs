@@ -636,7 +636,7 @@ mod tests {
                 XR_ERROR_FORM_FACTOR_UNSUPPORTED
             );
 
-            let proc_name = CStr::from_bytes_with_nul(b"xrGetSystem\\0").unwrap();
+            let proc_name = CStr::from_bytes_with_nul(b"xrGetSystem\0").unwrap();
             let mut proc: PfnXrVoidFunction = None;
             assert_eq!(
                 xrGetInstanceProcAddr(instance, proc_name.as_ptr(), &mut proc),
