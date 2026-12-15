@@ -18,7 +18,6 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -197,8 +196,8 @@ public final class LocalPackageLibrary {
             File file = getStoredFile(context, item.optString("file", ""));
             if (file != null && file.isFile()) entries.add(new PackageEntry(item));
         }
-        Collections.sort(entries, Comparator.comparing(
-                entry -> entry.name.toLowerCase(java.util.Locale.ROOT)));
+        Collections.sort(entries, (left, right) ->
+                left.name.compareToIgnoreCase(right.name));
         return entries;
     }
 
