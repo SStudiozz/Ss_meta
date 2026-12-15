@@ -31,3 +31,22 @@ This is not yet a loader-discoverable OpenXR runtime: runtime JSON discovery and
 ## Components not yet compiled into the native API
 
 The current branch does not contain the source modules for the touch-controller editor, phone sensor/view conversion, or the frame/composition/swapchain bridge. Those unfinished modules are intentionally not exported by the crate until their implementations exist. Vulkan and GLES selection are state-only; surface attachment and device/context creation return explicit `NotImplemented` errors.
+
+
+## Quest 3 reference target and BLE diagnostics
+
+SS_META selects the **Meta Quest 3** as its default local compatibility profile. The
+profile is an in-process VTA descriptor used for app/runtime compatibility work; it
+does not change Android's real Build properties, create Meta credentials, register a
+headset with Meta, or prove that Horizon will pair with the phone.
+
+The Android Diagnostics screen includes a short passive Bluetooth Low Energy scan.
+It lists advertised device names, signal strength (RSSI), and service UUIDs when
+broadcast. Device addresses are used only in memory to de-duplicate scan results;
+they are not displayed or written to logs. On Android 12+, the scan requests Nearby
+Devices permissions. On Android 6–11, it requests Location permission and requires
+Location Services to be enabled for BLE discovery.
+
+The diagnostic scanner does not pair with devices, connect to GATT services, or
+advertise a fabricated Quest identity. Bluetooth discovery is only one part of
+headset setup; a scan result does not establish Meta pairing or server authorization.
