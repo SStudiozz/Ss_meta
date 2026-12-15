@@ -110,6 +110,21 @@
                     android:lineSpacingExtra="3dp"
                     android:layout_marginBottom="14dp" />
 
+                <LinearLayout
+                    android:id="@+id/library_entries"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <TextView
+                    android:id="@+id/library_message"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/secondary_text"
+                    android:textSize="12sp"
+                    android:layout_marginTop="6dp"
+                    android:layout_marginBottom="10dp" />
+
                 <Button
                     android:id="@+id/btn_import"
                     android:layout_width="match_parent"
