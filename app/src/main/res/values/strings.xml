@@ -6,6 +6,7 @@
     <string name="local_library_subtitle">Import an APK you already have permission to use. SS_META stores it privately and reads its package metadata for the local inventory.</string>
     <string name="local_library_empty">No local APKs imported.</string>
     <string name="local_library_count">%1$d local package(s)</string>
+    <string name="local_library_manage_hint">Select Remove beside a package to delete its private APK copy.</string>
     <string name="btn_import">Import local APK</string>
     <string name="import_confirm_title">Import this APK?</string>
     <string name="import_confirm_message">SS_META will copy the selected APK into its private local library and read its package metadata. It will not install or run the app.</string>
