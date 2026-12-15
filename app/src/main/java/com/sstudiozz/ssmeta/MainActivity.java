@@ -95,9 +95,11 @@ public class MainActivity extends AppCompatActivity {
 
     private void updateLibrary() {
         int count = LocalPackageLibrary.getCount(this);
-        libraryTitle.setText(count == 0
-                ? R.string.empty_library_title
-                : getString(R.string.local_library_count, count));
+        if (count == 0) {
+            libraryTitle.setText(R.string.empty_library_title);
+        } else {
+            libraryTitle.setText(getString(R.string.local_library_count, count));
+        }
         libraryItems.setText(LocalPackageLibrary.getSummary(this));
     }
 
