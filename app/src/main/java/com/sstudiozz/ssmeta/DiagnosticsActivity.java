@@ -17,6 +17,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelUuid;
 import android.provider.Settings;
+import android.location.LocationManager;
 import android.view.MenuItem;
 import android.widget.Button;
 import android.widget.TextView;
@@ -158,12 +159,30 @@ public class DiagnosticsActivity extends AppCompatActivity {
         startBleScan();
     }
 
+    private boolean isLegacyLocationEnabled() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            LocationManager locationManager =
+                    (LocationManager) getSystemService(LOCATION_SERVICE);
+            return locationManager != null && locationManager.isLocationEnabled();
+        }
+        int mode = Settings.Secure.getInt(
+                getContentResolver(),
+                Settings.Secure.LOCATION_MODE,
+                Settings.Secure.LOCATION_MODE_OFF
+        );
+        return mode != Settings.Secure.LOCATION_MODE_OFF;
+    }
+
     private void startBleScan() {
         stopBleScan(false);
 
         if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)) {
             setBleStatus(getString(R.string.ble_not_supported));
             bleResultsText.setText(R.string.ble_no_results);
+            return;
+        }
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.R && !isLegacyLocationEnabled()) {
+            setBleStatus(getString(R.string.ble_location_disabled));
             return;
         }
 
