@@ -66,6 +66,7 @@ public final class SettingsManager {
     public static void setLogRetentionDays(Context context, int days) {
         days = Math.max(1, Math.min(days, 90));
         prefs(context).edit().putInt(KEY_LOG_RETENTION_DAYS, days).apply();
+        Logger.cleanupExpiredLogs();
         Logger.info("SettingsManager", "Log retention days: " + days);
     }
 
