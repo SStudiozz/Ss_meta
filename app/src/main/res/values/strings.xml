@@ -77,7 +77,7 @@
     <string name="retention_days_fmt">%d days</string>
 
     <string name="verbose_diagnostics_label">Verbose diagnostics</string>
-    <string name="verbose_diagnostics_hint">Extra detail in diagnostics output. Ready for engine wiring.</string>
+    <string name="verbose_diagnostics_hint">Enables DEBUG-level log entries in addition to the selected minimum level.</string>
     <string name="show_native_status_label">Show native status on home</string>
 
     <string name="confirm_import_label">Confirm before import</string>
