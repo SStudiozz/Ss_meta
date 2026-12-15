@@ -516,7 +516,7 @@ public class DiagnosticsActivity extends AppCompatActivity {
                     break;
             }
             holder.text.setTextColor(holder.itemView.getContext()
-                    .getResources().getColor(colorRes, holder.itemView.getContext().getTheme()));
+                    .ContextCompat.getColor(holder.itemView.getContext(), colorRes));
         }
 
         @Override
