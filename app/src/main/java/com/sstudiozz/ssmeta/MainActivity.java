@@ -142,7 +142,8 @@ public class MainActivity extends AppCompatActivity {
         } else {
             libraryTitle.setText(getString(R.string.local_library_count, count));
         }
-        libraryItems.setText(LocalPackageLibrary.getSummary(this));
+        libraryItems.setText(count == 0
+                ? R.string.local_library_empty : R.string.local_library_manage_hint);
         libraryEntries.removeAllViews();
 
         for (LocalPackageLibrary.PackageEntry entry : entries) {
