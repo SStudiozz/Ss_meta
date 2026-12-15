@@ -17,6 +17,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
+import androidx.core.content.ContextCompat;
 
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -124,12 +125,12 @@ public class MainActivity extends AppCompatActivity {
 
         if (loaded) {
             statusNative.setText(getString(R.string.native_status_ok, version, status));
-            statusNative.setTextColor(getResources().getColor(R.color.status_ok, getTheme()));
+            statusNative.setTextColor(ContextCompat.getColor(this, R.color.status_ok));
         } else {
             String err = NativeBridge.getLoadError();
             if (err == null) err = "not attempted";
             statusNative.setText(getString(R.string.native_status_fail, err));
-            statusNative.setTextColor(getResources().getColor(R.color.status_error, getTheme()));
+            statusNative.setTextColor(ContextCompat.getColor(this, R.color.status_error));
         }
     }
 
@@ -153,7 +154,7 @@ public class MainActivity extends AppCompatActivity {
             TextView details = new TextView(this);
             details.setText(entry.name + "\n" + entry.packageName
                     + " · v" + entry.version + " · " + entry.getFormattedSize());
-            details.setTextColor(getResources().getColor(R.color.primary_text, getTheme()));
+            details.setTextColor(ContextCompat.getColor(this, R.color.primary_text));
             details.setTextSize(12f);
             details.setPadding(0, 0, 8, 0);
             row.addView(details, new LinearLayout.LayoutParams(
@@ -168,7 +169,7 @@ public class MainActivity extends AppCompatActivity {
                     LinearLayout.LayoutParams.WRAP_CONTENT));
             libraryEntries.addView(row);
             View divider = new View(this);
-            divider.setBackgroundColor(getResources().getColor(R.color.divider, getTheme()));
+            divider.setBackgroundColor(ContextCompat.getColor(this, R.color.divider));
             libraryEntries.addView(divider, new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, 1));
         }
