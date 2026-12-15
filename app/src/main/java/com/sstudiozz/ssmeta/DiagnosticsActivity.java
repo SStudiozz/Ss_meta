@@ -121,6 +121,22 @@ public class DiagnosticsActivity extends AppCompatActivity {
         Logger.info(TAG, "DiagnosticsActivity opened");
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (SettingsManager.isKeepScreenOn(this)) {
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } else {
+            getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        super.onPause();
+    }
+
     private String getSelectedProfileName() {
         String profile = SettingsManager.getDeviceProfile(this);
         if ("quest3".equals(profile)) return "Meta Quest 3";
