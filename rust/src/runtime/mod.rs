@@ -59,6 +59,15 @@ impl Engine {
         }
     }
 
+    /// Replace the conservative defaults with Android's detected hardware features.
+    pub fn set_detected_capabilities(&mut self, vulkan: bool, gles: bool, motion: bool) {
+        self.capabilities = RuntimeCapabilities::from_device_probe(vulkan, gles, motion);
+        self.init_log.push(format!(
+            "device feature probe: vulkan={} gles={} rotation_vector={}",
+            vulkan, gles, motion
+        ));
+    }
+
     /// Return a typed snapshot of the selected local virtual system.
     pub fn system_properties(&self) -> SystemProperties {
         SystemProperties::from(&self.device_identity)
