@@ -70,6 +70,12 @@ OpenGL ES 3.0 and Vulkan 1.0. Android's package feature flags do not identify th
 actual EGL context version or Vulkan physical-device version, so the runtime
 must query those from a real context/device before widening these ranges.
 
+The Vulkan extension query functions are present as well. They currently report
+an empty runtime-required instance/device extension list, and the graphics-device
+query uses the first physical device returned by the Android Vulkan loader. A
+multi-GPU device-selection policy and validation against the active compositor
+device are still required.
+
 This is only the OpenXR graphics-extension negotiation layer. The required
 Vulkan extension commands for runtime-owned instance/device creation, graphics
 binding structures in `xrCreateSession`, OpenGL ES EGL binding, swapchain image
