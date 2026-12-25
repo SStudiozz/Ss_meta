@@ -92,6 +92,17 @@ public final class NativeBridge {
         try { return nativeCapabilities(); } catch (Throwable t) { return "error"; }
     }
 
+    /** Store capabilities probed from Android; hardware support is not GPU initialization. */
+    public static void setDetectedCapabilities(
+            boolean vulkan, boolean gles3, boolean rotationVector) {
+        if (!libraryLoaded) return;
+        try {
+            nativeSetDetectedCapabilities(vulkan, gles3, rotationVector);
+        } catch (Throwable t) {
+            Logger.error(TAG, "setDetectedCapabilities failed", t);
+        }
+    }
+
     public static String extensionReport() {
         if (!libraryLoaded) return "library_not_loaded";
         try { return nativeExtensionReport(); } catch (Throwable t) { return "error"; }
@@ -170,6 +181,7 @@ public final class NativeBridge {
     private static native String nativeCapabilities();
     private static native String nativeExtensionReport();
     private static native String nativeSelectGraphics(boolean preferVulkan);
+    private static native void nativeSetDetectedCapabilities(boolean vulkan, boolean gles3, boolean rotationVector);
     private static native void nativeSetStick(int stick, float dx, float dy, float radius);
     private static native void nativeReleaseStick(int stick);
     private static native float nativeGetStickX(int stick);
