@@ -39,6 +39,13 @@ typedef void (*PFN_xrVoidFunction)(void);
 #define XR_TYPE_INSTANCE_CREATE_INFO 3
 #define XR_TYPE_SYSTEM_GET_INFO 4
 #define XR_TYPE_SYSTEM_PROPERTIES 5
+#define XR_TYPE_GRAPHICS_REQUIREMENTS_OPENGL_ES_KHR 1000024002
+#define XR_TYPE_GRAPHICS_REQUIREMENTS_VULKAN_KHR 1000090002
+
+#define XR_KHR_OPENGL_ES_ENABLE_EXTENSION_NAME "XR_KHR_opengl_es_enable"
+#define XR_KHR_OPENGL_ES_ENABLE_SPEC_VERSION 8
+#define XR_KHR_VULKAN_ENABLE_EXTENSION_NAME "XR_KHR_vulkan_enable"
+#define XR_KHR_VULKAN_ENABLE_SPEC_VERSION 8
 
 #define XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY 1
 #define XR_FORM_FACTOR_HANDHELD_DISPLAY 2
@@ -70,6 +77,20 @@ typedef struct XrInstanceCreateInfo {
     uint32_t enabledExtensionCount;
     const char* const* enabledExtensionNames;
 } XrInstanceCreateInfo;
+
+typedef struct XrGraphicsRequirementsOpenGLESKHR {
+    XrStructureType type;
+    void* next;
+    XrVersion minApiVersionSupported;
+    XrVersion maxApiVersionSupported;
+} XrGraphicsRequirementsOpenGLESKHR;
+
+typedef struct XrGraphicsRequirementsVulkanKHR {
+    XrStructureType type;
+    void* next;
+    uint64_t minApiVersionSupported;
+    uint64_t maxApiVersionSupported;
+} XrGraphicsRequirementsVulkanKHR;
 
 typedef struct XrSystemGetInfo {
     XrStructureType type;
@@ -121,6 +142,18 @@ XrResult xrGetSystemProperties(
     XrInstance instance,
     XrSystemId systemId,
     XrSystemProperties* properties
+);
+
+XrResult xrGetOpenGLESGraphicsRequirementsKHR(
+    XrInstance instance,
+    XrSystemId systemId,
+    XrGraphicsRequirementsOpenGLESKHR* requirements
+);
+
+XrResult xrGetVulkanGraphicsRequirementsKHR(
+    XrInstance instance,
+    XrSystemId systemId,
+    XrGraphicsRequirementsVulkanKHR* requirements
 );
 
 #ifdef __cplusplus
