@@ -28,7 +28,9 @@ The subset is not yet a complete, installable Android OpenXR runtime. Runtime pa
 
 ## Graphics
 
-The Vulkan and OpenGL ES code currently selects a preferred backend and records initialization failures. It does not yet create a Vulkan device, EGL context, Android native surface, or swapchain. A selected backend is not the same as a working GPU path.
+At startup, `DeviceCapabilities` asks Android for its advertised Vulkan hardware feature, OpenGL ES version, and rotation-vector sensor. The Rust engine uses those results for honest backend selection; unknown or missing probes are treated as unavailable rather than assumed present.
+
+This probe is not a GPU initialization test. The Vulkan and OpenGL ES code still does not create a Vulkan instance/device, EGL display/context, Android native surface, or swapchain. A selected backend is only a hardware-eligibility decision, not a working GPU path. The native initialization code continues to return an explicit not-implemented error instead of claiming success.
 
 ## Local Quest profiles
 
