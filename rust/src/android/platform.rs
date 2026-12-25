@@ -44,4 +44,3 @@ mod tests {
         assert!(!PlatformInfo::from_parts("x86_64", 34, "Generic", "Emulator").is_supported_abi());
     }
 }
-}
