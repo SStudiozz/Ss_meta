@@ -699,7 +699,25 @@ mod tests {
     }
 
     #[test]
-    fn global_enumeration_reports_no_unimplemented_extensions_or_layers() {
+    fn graphics_extension_support_tracks_detected_device_features() {
+        assert!(extension_supported(XR_KHR_VULKAN_ENABLE, true, false));
+        assert!(!extension_supported(XR_KHR_VULKAN_ENABLE, false, true));
+        assert!(extension_supported(XR_KHR_OPENGL_ES_ENABLE, false, true));
+        assert!(!extension_supported(XR_KHR_OPENGL_ES_ENABLE, true, false));
+        assert!(!extension_supported("XR_KHR_unknown_graphics", true, true));
+    }
+
+    #[test]
+    fn graphics_requirement_structures_match_openxr_pointer_layout() {
+        let pointer_size = size_of::<*const c_void>();
+        assert_eq!(size_of::<XrGraphicsRequirementsOpenGLESKHR>(), 8 + pointer_size * 2);
+        assert_eq!(size_of::<XrGraphicsRequirementsVulkanKHR>(), 8 + pointer_size * 2);
+        assert_eq!(XR_TYPE_GRAPHICS_REQUIREMENTS_OPENGL_ES_KHR, 1_000_024_002);
+        assert_eq!(XR_TYPE_GRAPHICS_REQUIREMENTS_VULKAN_KHR, 1_000_090_002);
+    }
+
+    #[test]
+    fn global_enumeration_reports_only_available_extensions_and_no_api_layers() {
         unsafe {
             let mut extension_count = 99;
             assert_eq!(xrEnumerateInstanceExtensionProperties(ptr::null(), 0, &mut extension_count, ptr::null_mut()), XR_SUCCESS);
