@@ -710,8 +710,9 @@ mod tests {
     #[test]
     fn graphics_requirement_structures_match_openxr_pointer_layout() {
         let pointer_size = size_of::<*const c_void>();
-        assert_eq!(size_of::<XrGraphicsRequirementsOpenGLESKHR>(), 8 + pointer_size * 2);
-        assert_eq!(size_of::<XrGraphicsRequirementsVulkanKHR>(), 8 + pointer_size * 2);
+        // type + ABI alignment padding + next pointer + two 64-bit versions.
+        assert_eq!(size_of::<XrGraphicsRequirementsOpenGLESKHR>(), 24 + pointer_size);
+        assert_eq!(size_of::<XrGraphicsRequirementsVulkanKHR>(), 24 + pointer_size);
         assert_eq!(XR_TYPE_GRAPHICS_REQUIREMENTS_OPENGL_ES_KHR, 1_000_024_002);
         assert_eq!(XR_TYPE_GRAPHICS_REQUIREMENTS_VULKAN_KHR, 1_000_090_002);
     }
