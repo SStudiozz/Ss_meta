@@ -55,3 +55,24 @@ cargo test --manifest-path rust/Cargo.toml
 ```
 
 Tests cover the local engine lifecycle, internal session-state transitions, input normalization, motion math, profile selection, extension metadata, and the currently implemented OpenXR ABI subset. Passing these tests does not demonstrate Quest APK execution or system-runtime compatibility.
+
+## OpenXR graphics API negotiation
+
+The app-local OpenXR ABI now enumerates `XR_KHR_opengl_es_enable` and
+`XR_KHR_vulkan_enable` only when Android's startup feature probe reports the
+corresponding API. Instance creation validates and records requested graphics
+extensions. The runtime dispatches `xrGetOpenGLESGraphicsRequirementsKHR` and
+`xrGetVulkanGraphicsRequirementsKHR` only for extensions enabled on that
+instance, and validates the instance/system handles and output structure types.
+
+The current advertised minimum/maximum API ranges are deliberately conservative:
+OpenGL ES 3.0 and Vulkan 1.0. Android's package feature flags do not identify the
+actual EGL context version or Vulkan physical-device version, so the runtime
+must query those from a real context/device before widening these ranges.
+
+This is only the OpenXR graphics-extension negotiation layer. The required
+Vulkan extension commands for runtime-owned instance/device creation, graphics
+binding structures in `xrCreateSession`, OpenGL ES EGL binding, swapchain image
+enumeration, frame timing, compositor submission, and presentation are not
+implemented. Therefore this prototype must not be treated as a complete,
+production OpenXR graphics runtime or used to launch third-party XR games yet.
