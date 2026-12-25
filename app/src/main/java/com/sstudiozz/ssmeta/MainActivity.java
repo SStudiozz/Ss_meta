@@ -163,7 +163,7 @@ public class MainActivity extends AppCompatActivity {
 
             Button remove = new Button(this);
             remove.setText(R.string.remove);
-            remove.setTextAllCaps(false);
+            remove.setAllCaps(false);
             remove.setOnClickListener(v -> confirmRemove(entry));
             row.addView(remove, new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
