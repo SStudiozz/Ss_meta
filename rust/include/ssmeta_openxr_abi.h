@@ -156,6 +156,29 @@ XrResult xrGetVulkanGraphicsRequirementsKHR(
     XrGraphicsRequirementsVulkanKHR* requirements
 );
 
+XrResult xrGetVulkanInstanceExtensionsKHR(
+    XrInstance instance,
+    XrSystemId systemId,
+    uint32_t bufferCapacityInput,
+    uint32_t* bufferCountOutput,
+    char* buffer
+);
+
+XrResult xrGetVulkanDeviceExtensionsKHR(
+    XrInstance instance,
+    XrSystemId systemId,
+    uint32_t bufferCapacityInput,
+    uint32_t* bufferCountOutput,
+    char* buffer
+);
+
+XrResult xrGetVulkanGraphicsDeviceKHR(
+    XrInstance instance,
+    XrSystemId systemId,
+    void* vkInstance,
+    void** vkPhysicalDevice
+);
+
 #ifdef __cplusplus
 }
 #endif
