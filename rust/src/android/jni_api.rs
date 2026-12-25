@@ -139,6 +139,25 @@ pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeCapabilities
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeSetDetectedCapabilities(
+    _env: JNIEnv,
+    _class: JClass,
+    vulkan_available: jboolean,
+    gles_available: jboolean,
+    motion_sensor_available: jboolean,
+) {
+    let summary = with_engine(|engine| {
+        engine.set_detected_capabilities(
+            vulkan_available != 0,
+            gles_available != 0,
+            motion_sensor_available != 0,
+        );
+        engine.capabilities.summary()
+    });
+    log::info!("VTA device capabilities: {}", summary);
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeExtensionReport(
     mut env: JNIEnv, _class: JClass,
 ) -> jstring {
@@ -150,7 +169,11 @@ pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeSelectGraphi
     mut env: JNIEnv, _class: JClass, prefer_vulkan: jboolean,
 ) -> jstring {
     let prefer = prefer_vulkan != 0;
-    let kind = select_backend(prefer, true, true);
+    let (vulkan_available, gles_available) = with_engine(|engine| (
+        engine.capabilities.supports_vulkan,
+        engine.capabilities.supports_gles,
+    ));
+    let kind = select_backend(prefer, vulkan_available, gles_available);
     let msg = match kind {
         Some(k) => {
             let result = try_init(k);
