@@ -845,6 +845,35 @@ mod tests {
     }
 
     #[test]
+    fn empty_vulkan_extension_lists_follow_openxr_buffer_count_rules() {
+        unsafe {
+            let mut count = 0u32;
+            assert_eq!(
+                write_empty_extension_string(0, &mut count, ptr::null_mut()),
+                XR_SUCCESS
+            );
+            assert_eq!(count, 1);
+
+            let mut buffer = [99 as c_char; 1];
+            assert_eq!(
+                write_empty_extension_string(1, &mut count, buffer.as_mut_ptr()),
+                XR_SUCCESS
+            );
+            assert_eq!(count, 1);
+            assert_eq!(buffer[0], 0);
+
+            assert_eq!(
+                write_empty_extension_string(1, &mut count, ptr::null_mut()),
+                XR_ERROR_VALIDATION_FAILURE
+            );
+            assert_eq!(
+                write_empty_extension_string(0, ptr::null_mut(), ptr::null_mut()),
+                XR_ERROR_VALIDATION_FAILURE
+            );
+        }
+    }
+
+    #[test]
     fn graphics_requirement_structures_match_openxr_pointer_layout() {
         let pointer_size = size_of::<*const c_void>();
         // type + ABI alignment padding + next pointer + two 64-bit versions.
