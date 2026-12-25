@@ -16,6 +16,7 @@ The project currently provides a local APK inventory, a local virtual-device pro
 | Rust touch-stick and button state | Implemented as an internal input API |
 | Phone rotation-vector → VTA orientation input | Implemented while the home screen is in the foreground |
 | OpenXR-shaped instance/system ABI subset | Prototype; not a complete Android OpenXR runtime |
+| OpenXR Vulkan/OpenGL ES extension negotiation and graphics requirements | Partial; API discovery/requirements only, no session binding or frame compositor |
 | Android OpenXR loader discovery and runtime packaging | Not implemented |
 | Vulkan/EGL device, surface, and swapchain creation | Not implemented |
 | Quest APK execution or compatibility translation | Not implemented |
