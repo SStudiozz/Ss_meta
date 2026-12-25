@@ -28,6 +28,8 @@ public class SsMetaApplication extends Application {
             String profileResult = NativeBridge.setDeviceProfile(selectedProfile);
             Logger.info(TAG, "Native library loaded successfully. Version: " + nativeVersion);
             Logger.info(TAG, "Applied local device profile: " + profileResult);
+            String deviceCapabilities = DeviceCapabilities.detectAndApply(this);
+            Logger.info(TAG, "Detected Android capabilities: " + deviceCapabilities);
             String engineStatus = NativeBridge.engineInit();
             Logger.info(TAG, "Local VTA core initialization: " + engineStatus);
         } else {
