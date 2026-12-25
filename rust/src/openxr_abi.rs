@@ -240,6 +240,15 @@ type PfnXrGetOpenGLESGraphicsRequirementsKHR = unsafe extern "system" fn(
 type PfnXrGetVulkanGraphicsRequirementsKHR = unsafe extern "system" fn(
     XrInstance, XrSystemId, *mut XrGraphicsRequirementsVulkanKHR,
 ) -> XrResult;
+type PfnXrGetVulkanInstanceExtensionsKHR = unsafe extern "system" fn(
+    XrInstance, XrSystemId, u32, *mut u32, *mut c_char,
+) -> XrResult;
+type PfnXrGetVulkanDeviceExtensionsKHR = unsafe extern "system" fn(
+    XrInstance, XrSystemId, u32, *mut u32, *mut c_char,
+) -> XrResult;
+type PfnXrGetVulkanGraphicsDeviceKHR = unsafe extern "system" fn(
+    XrInstance, XrSystemId, *mut c_void, *mut *mut c_void,
+) -> XrResult;
 
 struct HandleStorage {
     _token: u64,
@@ -618,6 +627,125 @@ pub unsafe extern "system" fn xrGetVulkanGraphicsRequirementsKHR(
     XR_SUCCESS
 }
 
+/// The current runtime has no compositor-owned Vulkan interop requirements.
+unsafe fn write_empty_extension_string(
+    capacity: u32,
+    count_out: *mut u32,
+    buffer: *mut c_char,
+) -> XrResult {
+    if count_out.is_null() { return XR_ERROR_VALIDATION_FAILURE; }
+    *count_out = 1; // The empty string still requires its terminating NUL.
+    if capacity == 0 { return XR_SUCCESS; }
+    if buffer.is_null() { return XR_ERROR_VALIDATION_FAILURE; }
+    if capacity < 1 { return XR_ERROR_SIZE_INSUFFICIENT; }
+    *buffer = 0;
+    XR_SUCCESS
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn xrGetVulkanInstanceExtensionsKHR(
+    instance: XrInstance,
+    system_id: XrSystemId,
+    buffer_capacity_input: u32,
+    buffer_count_output: *mut u32,
+    buffer: *mut c_char,
+) -> XrResult {
+    if !validate_vulkan_instance(instance, system_id) { return XR_ERROR_HANDLE_INVALID; }
+    write_empty_extension_string(buffer_capacity_input, buffer_count_output, buffer)
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn xrGetVulkanDeviceExtensionsKHR(
+    instance: XrInstance,
+    system_id: XrSystemId,
+    buffer_capacity_input: u32,
+    buffer_count_output: *mut u32,
+    buffer: *mut c_char,
+) -> XrResult {
+    if !validate_vulkan_instance(instance, system_id) { return XR_ERROR_HANDLE_INVALID; }
+    write_empty_extension_string(buffer_capacity_input, buffer_count_output, buffer)
+}
+
+fn validate_vulkan_instance(instance: XrInstance, system_id: XrSystemId) -> bool {
+    if instance.is_null() || !instance_has_extension(instance, XR_KHR_VULKAN_ENABLE) {
+        return false;
+    }
+    instances().get(&(instance as usize))
+        .map(|context| context.system_id == system_id && system_id != XR_NULL_SYSTEM_ID)
+        .unwrap_or(false)
+}
+
+#[cfg(target_os = "android")]
+#[link(name = "dl")]
+extern "C" {
+    fn dlopen(filename: *const c_char, flags: i32) -> *mut c_void;
+    fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
+}
+
+#[cfg(target_os = "android")]
+fn enumerate_first_vulkan_physical_device(vk_instance: *mut c_void) -> Result<*mut c_void, ()> {
+    use std::ffi::CString;
+    use std::mem::transmute_copy;
+
+    type VkVoidFunction = Option<unsafe extern "system" fn()>;
+    type VkGetInstanceProcAddr = unsafe extern "system" fn(
+        *mut c_void, *const c_char,
+    ) -> VkVoidFunction;
+    type VkEnumeratePhysicalDevices = unsafe extern "system" fn(
+        *mut c_void, *mut u32, *mut *mut c_void,
+    ) -> i32;
+
+    static VULKAN_LIBRARY: Lazy<usize> = Lazy::new(|| unsafe {
+        let library = CString::new("libvulkan.so").unwrap();
+        dlopen(library.as_ptr(), 2) as usize // RTLD_NOW; keep loaded for process lifetime.
+    });
+    let library = *VULKAN_LIBRARY as *mut c_void;
+    if library.is_null() || vk_instance.is_null() { return Err(()); }
+
+    let symbol = CString::new("vkGetInstanceProcAddr").unwrap();
+    let get_proc_raw = unsafe { dlsym(library, symbol.as_ptr()) };
+    if get_proc_raw.is_null() { return Err(()); }
+    let get_proc: VkGetInstanceProcAddr = unsafe { transmute_copy(&get_proc_raw) };
+    let enumerate_name = CString::new("vkEnumeratePhysicalDevices").unwrap();
+    let enumerate_raw = unsafe { get_proc(vk_instance, enumerate_name.as_ptr()) };
+    let enumerate_raw = match enumerate_raw { Some(value) => value, None => return Err(()) };
+    let enumerate: VkEnumeratePhysicalDevices = unsafe { transmute_copy(&enumerate_raw) };
+
+    let mut count = 0u32;
+    if unsafe { enumerate(vk_instance, &mut count, ptr::null_mut()) } != 0 || count == 0 {
+        return Err(());
+    }
+    let mut devices = vec![ptr::null_mut(); count as usize];
+    let result = unsafe { enumerate(vk_instance, &mut count, devices.as_mut_ptr()) };
+    if result != 0 || count == 0 { return Err(()); }
+    Ok(devices[0])
+}
+
+#[cfg(not(target_os = "android"))]
+fn enumerate_first_vulkan_physical_device(_vk_instance: *mut c_void) -> Result<*mut c_void, ()> {
+    Err(())
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn xrGetVulkanGraphicsDeviceKHR(
+    instance: XrInstance,
+    system_id: XrSystemId,
+    vk_instance: *mut c_void,
+    physical_device_out: *mut *mut c_void,
+) -> XrResult {
+    if physical_device_out.is_null() { return XR_ERROR_VALIDATION_FAILURE; }
+    *physical_device_out = ptr::null_mut();
+    if vk_instance.is_null() { return XR_ERROR_VALIDATION_FAILURE; }
+    if !validate_vulkan_instance(instance, system_id) { return XR_ERROR_HANDLE_INVALID; }
+    match enumerate_first_vulkan_physical_device(vk_instance) {
+        Ok(device) if !device.is_null() => {
+            *physical_device_out = device;
+            XR_SUCCESS
+        }
+        _ => XR_ERROR_INITIALIZATION_FAILED,
+    }
+}
+
 /// Resolves the subset of core commands and enabled graphics-extension commands exported by this ABI.
 #[export_name = "vta_xrGetInstanceProcAddr"]
 pub unsafe extern "system" fn xrGetInstanceProcAddr(
@@ -660,6 +788,15 @@ pub unsafe extern "system" fn xrGetInstanceProcAddr(
         ),
         b"xrGetVulkanGraphicsRequirementsKHR" if instance_has_extension(instance, XR_KHR_VULKAN_ENABLE) => make_proc(
             xrGetVulkanGraphicsRequirementsKHR as PfnXrGetVulkanGraphicsRequirementsKHR,
+        ),
+        b"xrGetVulkanInstanceExtensionsKHR" if instance_has_extension(instance, XR_KHR_VULKAN_ENABLE) => make_proc(
+            xrGetVulkanInstanceExtensionsKHR as PfnXrGetVulkanInstanceExtensionsKHR,
+        ),
+        b"xrGetVulkanDeviceExtensionsKHR" if instance_has_extension(instance, XR_KHR_VULKAN_ENABLE) => make_proc(
+            xrGetVulkanDeviceExtensionsKHR as PfnXrGetVulkanDeviceExtensionsKHR,
+        ),
+        b"xrGetVulkanGraphicsDeviceKHR" if instance_has_extension(instance, XR_KHR_VULKAN_ENABLE) => make_proc(
+            xrGetVulkanGraphicsDeviceKHR as PfnXrGetVulkanGraphicsDeviceKHR,
         ),
         _ => return XR_ERROR_FUNCTION_UNSUPPORTED,
     };
