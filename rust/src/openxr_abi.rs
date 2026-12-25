@@ -875,8 +875,10 @@ mod tests {
             );
 
             create = create_info();
+            let unknown_extension = std::ffi::CString::new("XR_UNKNOWN_graphics_extension").unwrap();
+            let extension_names = [unknown_extension.as_ptr()];
             create.enabled_extension_count = 1;
-            create.enabled_extension_names = 1usize as *const *const c_char;
+            create.enabled_extension_names = extension_names.as_ptr();
             assert_eq!(
                 xrCreateInstance(&create, &mut instance),
                 XR_ERROR_EXTENSION_NOT_PRESENT
