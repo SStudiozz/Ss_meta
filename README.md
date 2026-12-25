@@ -12,6 +12,7 @@ The project currently provides a local APK inventory, a local virtual-device pro
 | Local APK import, metadata display, and removal | Implemented; APKs are not installed or launched |
 | Local Quest profile selection | Implemented; profile is not Meta registration or device spoofing |
 | Passive Bluetooth LE diagnostics | Implemented; scan-only |
+| Android Vulkan/GLES 3 and rotation-vector feature probes | Implemented; reports advertised hardware support only |
 | Rust touch-stick and button state | Implemented as an internal input API |
 | Phone rotation-vector → VTA orientation input | Implemented while the home screen is in the foreground |
 | OpenXR-shaped instance/system ABI subset | Prototype; not a complete Android OpenXR runtime |
