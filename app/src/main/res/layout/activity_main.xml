@@ -173,6 +173,16 @@
                     android:textColor="@color/button_text"
                     android:layout_marginStart="6dp" />
             </LinearLayout>
+
+            <Button
+                android:id="@+id/btn_graphics_test"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Graphics test (Vulkan / GLES)"
+                android:textAllCaps="false"
+                android:backgroundTint="@color/button_bg"
+                android:textColor="@color/button_text"
+                android:layout_marginTop="10dp" />
         </LinearLayout>
     </ScrollView>
 </LinearLayout>
