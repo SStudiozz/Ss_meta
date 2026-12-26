@@ -1,5 +1,8 @@
 //! Graphics backends: Vulkan and OpenGL ES.
 
+#[cfg(target_os = "android")]
+pub mod android_host;
+
 mod backend;
 mod capabilities;
 pub mod vulkan;
