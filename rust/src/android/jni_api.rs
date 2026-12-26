@@ -5,7 +5,8 @@ use crate::graphics::{select_backend, try_init};
 use crate::input::{with_input, ButtonId, StickId};
 use crate::meta::{DeviceProfile, ExtensionRegistry};
 use crate::runtime::{with_engine, InstanceCreateInfo};
-use jni::objects::{JClass, JString};
+use jni::objects::{JClass, JObject, JString};
+use std::ffi::c_void;
 use jni::sys::{jboolean, jfloat, jint, jstring};
 use jni::JNIEnv;
 
@@ -287,6 +288,54 @@ pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeInitLog(
 ) -> jstring {
     let lines = crate::runtime::take_init_log();
     jstr(&mut env, &lines.join("\n"))
+}
+
+
+#[link(name = "android")]
+extern "C" {
+    fn ANativeWindow_fromSurface(
+        env: *mut jni::sys::JNIEnv,
+        surface: jni::sys::jobject,
+    ) -> *mut c_void;
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeAttachGraphicsSurface(
+    mut env: JNIEnv,
+    _class: JClass,
+    surface: JObject,
+    prefer_vulkan: jboolean,
+) -> jstring {
+    let window = unsafe { ANativeWindow_fromSurface(env.get_raw(), surface.into_raw()) };
+    if window.is_null() {
+        return jstr(&mut env, "surface_error: ANativeWindow_fromSurface returned null");
+    }
+    match crate::graphics::android_host::attach(window, prefer_vulkan != 0) {
+        Ok(status) => jstr(&mut env, &status),
+        Err(error) => jstr(&mut env, &format!("graphics_error: {error}")),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeDrawGraphicsFrame(
+    _env: JNIEnv,
+    _class: JClass,
+) -> jboolean {
+    match crate::graphics::android_host::draw() {
+        Ok(()) => 1,
+        Err(error) => {
+            log::error!("graphics frame failed: {error}");
+            0
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeDetachGraphicsSurface(
+    _env: JNIEnv,
+    _class: JClass,
+) {
+    crate::graphics::android_host::detach();
 }
 
 #[allow(dead_code)]
