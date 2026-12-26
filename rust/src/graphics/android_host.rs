@@ -12,7 +12,7 @@ use std::sync::Mutex;
 extern "C" {
     fn ANativeWindow_release(window: *mut c_void);
     fn ANativeWindow_getWidth(window: *mut c_void) -> i32;
-    fn ANativeWindow_getHeight(window: *mut c_void);
+    fn ANativeWindow_getHeight(window: *mut c_void) -> i32;
 }
 
 static HOST: Lazy<Mutex<Option<Host>>> = Lazy::new(|| Mutex::new(None));
