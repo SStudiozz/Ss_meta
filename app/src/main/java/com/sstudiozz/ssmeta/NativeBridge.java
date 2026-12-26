@@ -1,5 +1,7 @@
 package com.sstudiozz.ssmeta;
 
+import android.view.Surface;
+
 /** JNI bridge to the native VTA engine. The native library reports its Cargo package version. See docs/VTA.md. */
 public final class NativeBridge {
 
@@ -108,6 +110,22 @@ public final class NativeBridge {
         try { return nativeExtensionReport(); } catch (Throwable t) { return "error"; }
     }
 
+    public static String attachGraphicsSurface(Surface surface, boolean preferVulkan) {
+        if (!libraryLoaded || surface == null) return "graphics_error: native library or surface unavailable";
+        try { return nativeAttachGraphicsSurface(surface, preferVulkan); }
+        catch (Throwable t) { return "graphics_error: " + t.getMessage(); }
+    }
+
+    public static boolean drawGraphicsFrame() {
+        if (!libraryLoaded) return false;
+        try { return nativeDrawGraphicsFrame(); } catch (Throwable t) { return false; }
+    }
+
+    public static void detachGraphicsSurface() {
+        if (!libraryLoaded) return;
+        try { nativeDetachGraphicsSurface(); } catch (Throwable t) { Logger.error(TAG, "detach graphics failed", t); }
+    }
+
     public static String selectGraphics(boolean preferVulkan) {
         if (!libraryLoaded) return "library_not_loaded";
         try { return nativeSelectGraphics(preferVulkan); } catch (Throwable t) { return "error"; }
@@ -181,6 +199,9 @@ public final class NativeBridge {
     private static native String nativeCapabilities();
     private static native String nativeExtensionReport();
     private static native String nativeSelectGraphics(boolean preferVulkan);
+    private static native String nativeAttachGraphicsSurface(Surface surface, boolean preferVulkan);
+    private static native boolean nativeDrawGraphicsFrame();
+    private static native void nativeDetachGraphicsSurface();
     private static native void nativeSetDetectedCapabilities(boolean vulkan, boolean gles3, boolean rotationVector);
     private static native void nativeSetStick(int stick, float dx, float dy, float radius);
     private static native void nativeReleaseStick(int stick);
