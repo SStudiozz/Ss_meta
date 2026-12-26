@@ -13,12 +13,13 @@ The project currently provides a local APK inventory, a local virtual-device pro
 | Local Quest profile selection | Implemented; profile is not Meta registration or device spoofing |
 | Passive Bluetooth LE diagnostics | Implemented; scan-only |
 | Android Vulkan/GLES 3 and rotation-vector feature probes | Implemented; reports advertised hardware support only |
+| Native Android graphics smoke test | Implemented; Vulkan surface/swapchain clear-and-present with EGL/GLES 3 fallback |
 | Rust touch-stick and button state | Implemented as an internal input API |
 | Phone rotation-vector → VTA orientation input | Implemented while the home screen is in the foreground |
 | OpenXR-shaped instance/system ABI subset | Prototype; not a complete Android OpenXR runtime |
-| OpenXR Vulkan/OpenGL ES extension negotiation and graphics requirements | Partial; API discovery/requirements only, no session binding or frame compositor |
+| OpenXR Vulkan/OpenGL ES extension negotiation and graphics requirements | Partial; discovery/requirements only, no session binding or XR frame compositor |
 | Android OpenXR loader discovery and runtime packaging | Not implemented |
-| Vulkan/EGL device, surface, and swapchain creation | Not implemented |
+| Host-side Vulkan/EGL surface and swapchain presentation | Implemented in Graphics Test; not connected to OpenXR application swapchains |
 | Quest APK execution or compatibility translation | Not implemented |
 | Quest Store authentication, library retrieval, or downloads | Not implemented |
 
