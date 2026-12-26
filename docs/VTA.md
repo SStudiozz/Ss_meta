@@ -30,7 +30,9 @@ The subset is not yet a complete, installable Android OpenXR runtime. Runtime pa
 
 At startup, `DeviceCapabilities` asks Android for its advertised Vulkan hardware feature, OpenGL ES version, and rotation-vector sensor. The Rust engine uses those results for honest backend selection; unknown or missing probes are treated as unavailable rather than assumed present.
 
-This probe is not a GPU initialization test. The Vulkan and OpenGL ES code still does not create a Vulkan instance/device, EGL display/context, Android native surface, or swapchain. A selected backend is only a hardware-eligibility decision, not a working GPU path. The native initialization code continues to return an explicit not-implemented error instead of claiming success.
+The **Graphics Test** screen now exercises a real Android output surface. Java owns a `SurfaceView`; JNI acquires its `ANativeWindow`; the native presenter tries Vulkan first and falls back to EGL/OpenGL ES 3. The Vulkan path dynamically loads the system loader, creates `VkInstance` plus an Android `VkSurfaceKHR`, selects a graphics-and-present queue, creates a `VK_KHR_swapchain` swapchain and render targets, then submits a clear pass and presents it. The EGL path creates an ES 3 EGL context and window surface, clears the buffer, and swaps it to the display.
+
+This is a host-side GPU presentation smoke test, not yet an OpenXR compositor. It does not consume the graphics objects supplied by an XR app in `XrGraphicsBindingOpenGLESAndroidKHR` or `XrGraphicsBindingVulkanKHR`, does not export OpenXR swapchain images, and does not composite XR views. The activity must be run on a real Android device to confirm the device driver's runtime behavior; GitHub CI only verifies the ARM builds.
 
 ## Local Quest profiles
 
@@ -76,9 +78,4 @@ query uses the first physical device returned by the Android Vulkan loader. A
 multi-GPU device-selection policy and validation against the active compositor
 device are still required.
 
-This is only the OpenXR graphics-extension negotiation layer. The required
-Vulkan extension commands for runtime-owned instance/device creation, graphics
-binding structures in `xrCreateSession`, OpenGL ES EGL binding, swapchain image
-enumeration, frame timing, compositor submission, and presentation are not
-implemented. Therefore this prototype must not be treated as a complete,
-production OpenXR graphics runtime or used to launch third-party XR games yet.
+This remains only the OpenXR graphics-extension negotiation layer plus a separate host-side graphics smoke test. The required graphics-binding structures in `xrCreateSession`, OpenXR swapchain image allocation/enumeration/acquire/wait/release, frame timing, compositor submission, and transfer of application-rendered images to the phone display are not implemented. Therefore this prototype must not be treated as a complete, production OpenXR graphics runtime or used to launch third-party XR games yet.
