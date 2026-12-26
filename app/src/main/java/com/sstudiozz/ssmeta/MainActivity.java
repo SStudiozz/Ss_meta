@@ -63,6 +63,7 @@ public class MainActivity extends AppCompatActivity {
         btnImport = findViewById(R.id.btn_import);
         Button btnDiagnostics = findViewById(R.id.btn_diagnostics);
         Button btnSettings = findViewById(R.id.btn_settings);
+        Button btnGraphicsTest = findViewById(R.id.btn_graphics_test);
 
         emptySubtitle.setText(R.string.local_library_subtitle);
         btnImport.setOnClickListener(v -> onImportClicked());
@@ -70,6 +71,8 @@ public class MainActivity extends AppCompatActivity {
                 startActivity(new Intent(this, DiagnosticsActivity.class)));
         btnSettings.setOnClickListener(v ->
                 startActivity(new Intent(this, SettingsActivity.class)));
+        btnGraphicsTest.setOnClickListener(v ->
+                startActivity(new Intent(this, GraphicsActivity.class)));
 
         updateNativeStatus();
         updateLibrary();
