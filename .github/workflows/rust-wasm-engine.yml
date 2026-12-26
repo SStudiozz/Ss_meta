@@ -1,0 +1,41 @@
+name: Build Ss_meta Rust WASM Engine
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "rust_wasm_engine/**"
+      - ".github/workflows/rust-wasm-engine.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Compile threaded WebAssembly
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust nightly and WASM target
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          targets: wasm32-unknown-unknown
+          components: rust-src
+
+      - name: Install wasm-pack
+        run: cargo install wasm-pack --locked
+
+      - name: Build optimized threaded WASM package
+        working-directory: rust_wasm_engine
+        run: wasm-pack build --release --target web --out-dir pkg --features parallel
+
+      - name: Upload compiled WASM package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ss-meta-rust-wasm-engine
+          path: rust_wasm_engine/pkg/
+          if-no-files-found: error
+          retention-days: 30
