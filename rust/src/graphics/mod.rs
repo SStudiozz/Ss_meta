@@ -1,5 +1,8 @@
 //! Graphics backends: Vulkan and OpenGL ES.
 
+#[cfg(target_os = "android")]
+pub mod android_host;
+
 mod backend;
 mod capabilities;
 pub mod vulkan;
@@ -42,5 +45,30 @@ pub fn openxr_graphics_binding_name(kind: BackendKind) -> &'static str {
     match kind {
         BackendKind::Vulkan => "XR_KHR_vulkan_enable → VkSurfaceKHR(ANativeWindow)",
         BackendKind::OpenGlEs => "XR_KHR_opengl_es_enable → EGLSurface(ANativeWindow)",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{select_backend, BackendKind};
+
+    #[test]
+    fn prefers_vulkan_when_available_and_requested() {
+        assert_eq!(select_backend(true, true, true), Some(BackendKind::Vulkan));
+    }
+
+    #[test]
+    fn falls_back_to_gles_when_vulkan_is_unavailable() {
+        assert_eq!(select_backend(true, false, true), Some(BackendKind::OpenGlEs));
+    }
+
+    #[test]
+    fn selects_available_vulkan_when_gles_is_unavailable() {
+        assert_eq!(select_backend(false, true, false), Some(BackendKind::Vulkan));
+    }
+
+    #[test]
+    fn returns_no_backend_when_device_has_neither_api() {
+        assert_eq!(select_backend(true, false, false), None);
     }
 }
