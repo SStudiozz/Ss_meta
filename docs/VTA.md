@@ -8,7 +8,8 @@ The Android app currently provides:
 
 - A private APK inventory. It imports a user-selected APK, reads its package name/version/label, displays the record, and supports removing the stored copy.
 - A confirmation setting and background import worker so large files do not block the UI thread.
-- A local Quest profile selector. The selected profile is descriptive metadata scoped to VTA.
+- A local Quest profile selector (Quest 2, Quest Pro, Quest 3, Quest 3S). The selected profile is descriptive metadata scoped to VTA.
+- Persisted mono/stereo display-mode and 25–100% render-scale preferences. These settings are configuration groundwork only; the current graphics smoke test and OpenXR ABI do not yet consume them to create XR views or scaled render targets.
 - A passive BLE diagnostic scan that displays advertised names, RSSI, and service UUIDs.
 - An optional Android rotation-vector sensor feed into VTA's internal orientation input while the home screen is active.
 
