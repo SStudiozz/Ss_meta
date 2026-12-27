@@ -5,6 +5,7 @@ import android.view.MenuItem;
 import android.widget.ArrayAdapter;
 import android.widget.CompoundButton;
 import android.widget.Spinner;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -20,10 +21,15 @@ public class SettingsActivity extends AppCompatActivity {
     private Spinner spinnerLogLevel;
     private Spinner spinnerRetention;
     private Spinner spinnerDeviceProfile;
+    private Spinner spinnerDisplayMode;
+    private SeekBar seekRenderScale;
+    private TextView textRenderScale;
     private final String[] deviceProfileIds = {"quest2", "quest_pro", "quest3", "quest3s"};
     private final String[] deviceProfileLabels = {
             "Meta Quest 2", "Meta Quest Pro", "Meta Quest 3", "Meta Quest 3S"
     };
+    private final String[] displayModeIds = {"mono", "stereo"};
+    private final String[] displayModeLabels = {"Single screen (mono)", "Dual screen (stereo SBS)"};
     private SwitchCompat switchLogToFile;
     private SwitchCompat switchVerboseDiag;
     private SwitchCompat switchShowNative;
@@ -90,6 +96,9 @@ public class SettingsActivity extends AppCompatActivity {
         spinnerLogLevel = findViewById(R.id.spinner_log_level);
         spinnerRetention = findViewById(R.id.spinner_log_retention);
         spinnerDeviceProfile = findViewById(R.id.spinner_device_profile);
+        spinnerDisplayMode = findViewById(R.id.spinner_display_mode);
+        seekRenderScale = findViewById(R.id.seek_render_scale);
+        textRenderScale = findViewById(R.id.text_render_scale);
         switchLogToFile = findViewById(R.id.switch_log_to_file);
         switchVerboseDiag = findViewById(R.id.switch_verbose_diagnostics);
         switchShowNative = findViewById(R.id.switch_show_native_status);
@@ -118,6 +127,11 @@ public class SettingsActivity extends AppCompatActivity {
                 this, android.R.layout.simple_spinner_item, deviceProfileLabels);
         profileAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spinnerDeviceProfile.setAdapter(profileAdapter);
+
+        ArrayAdapter<String> displayModeAdapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_item, displayModeLabels);
+        displayModeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerDisplayMode.setAdapter(displayModeAdapter);
     }
 
     private void loadFromPrefs() {
@@ -155,6 +169,12 @@ public class SettingsActivity extends AppCompatActivity {
         }
         refreshDeviceIdentity();
 
+        String displayMode = SettingsManager.getDisplayMode(this);
+        spinnerDisplayMode.setSelection("stereo".equals(displayMode) ? 1 : 0);
+        int renderScale = SettingsManager.getRenderScalePercent(this);
+        seekRenderScale.setProgress(renderScale - 25);
+        textRenderScale.setText(getString(R.string.render_scale_value, renderScale));
+
         switchLogToFile.setChecked(SettingsManager.isLogToFile(this));
         switchVerboseDiag.setChecked(SettingsManager.isVerboseDiagnostics(this));
         switchShowNative.setChecked(SettingsManager.isShowNativeStatus(this));
@@ -186,6 +206,30 @@ public class SettingsActivity extends AppCompatActivity {
             }
             @Override
             public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+        });
+
+        spinnerDisplayMode.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(android.widget.AdapterView<?> parent,
+                                       android.view.View view, int position, long id) {
+                if (!suppressCallbacks) {
+                    SettingsManager.setDisplayMode(SettingsActivity.this, displayModeIds[position]);
+                }
+            }
+            @Override
+            public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+        });
+
+        seekRenderScale.setMax(75);
+        seekRenderScale.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                int percent = progress + 25;
+                textRenderScale.setText(getString(R.string.render_scale_value, percent));
+                if (fromUser) SettingsManager.setRenderScalePercent(SettingsActivity.this, percent);
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
         });
 
         spinnerRetention.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
