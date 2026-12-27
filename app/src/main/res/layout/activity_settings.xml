@@ -69,6 +69,15 @@
                 <TextView style="@style/SsMeta.SettingsLabel" android:text="@string/device_profile_label" />
                 <Spinner android:id="@+id/spinner_device_profile" style="@style/SsMeta.SettingsSpinner" />
                 <TextView style="@style/SsMeta.SettingsHint" android:text="@string/device_profile_hint" />
+                <View style="@style/SsMeta.Divider" />
+                <TextView style="@style/SsMeta.SettingsLabel" android:text="@string/display_mode_label" />
+                <Spinner android:id="@+id/spinner_display_mode" style="@style/SsMeta.SettingsSpinner" />
+                <TextView style="@style/SsMeta.SettingsHint" android:text="@string/display_mode_hint" />
+                <View style="@style/SsMeta.Divider" />
+                <TextView style="@style/SsMeta.SettingsLabel" android:text="@string/render_scale_label" />
+                <SeekBar android:id="@+id/seek_render_scale" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="75" />
+                <TextView android:id="@+id/text_render_scale" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/secondary_text" android:textSize="12sp" />
+                <TextView style="@style/SsMeta.SettingsHint" android:text="@string/render_scale_hint" />
                 <TextView style="@style/SsMeta.SettingsLabel" android:text="@string/identity_details_label" android:layout_marginTop="10dp" />
                 <TextView android:id="@+id/text_device_identity" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/secondary_text" android:textSize="12sp" android:fontFamily="monospace" android:lineSpacingExtra="3dp" android:text="@string/identity_not_loaded" />
                 <View style="@style/SsMeta.Divider" />
