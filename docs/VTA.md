@@ -9,7 +9,7 @@ The Android app currently provides:
 - A private APK inventory. It imports a user-selected APK, reads its package name/version/label, displays the record, and supports removing the stored copy.
 - A confirmation setting and background import worker so large files do not block the UI thread.
 - A local Quest profile selector (Quest 2, Quest Pro, Quest 3, Quest 3S). The selected profile is descriptive metadata scoped to VTA.
-- Persisted mono/stereo display-mode and 25–100% render-scale preferences. These settings are configuration groundwork only; the current graphics smoke test and OpenXR ABI do not yet consume them to create XR views or scaled render targets.
+- Persisted mono/stereo display-mode and 25–100% render-scale preferences. The render-scale preference is applied by the Graphics Test screen to the actual Android SurfaceView buffer; mono/stereo remains configuration groundwork and is not yet used to create XR views.
 - A passive BLE diagnostic scan that displays advertised names, RSSI, and service UUIDs.
 - An optional Android rotation-vector sensor feed into VTA's internal orientation input while the home screen is active.
 
@@ -31,9 +31,11 @@ The subset is not yet a complete, installable Android OpenXR runtime. Runtime pa
 
 At startup, `DeviceCapabilities` asks Android for its advertised Vulkan hardware feature, OpenGL ES version, and rotation-vector sensor. The Rust engine uses those results for honest backend selection; unknown or missing probes are treated as unavailable rather than assumed present.
 
-The **Graphics Test** screen now exercises a real Android output surface. Java owns a `SurfaceView`; JNI acquires its `ANativeWindow`; the native presenter tries Vulkan first and falls back to EGL/OpenGL ES 3. The Vulkan path dynamically loads the system loader, creates `VkInstance` plus an Android `VkSurfaceKHR`, selects a graphics-and-present queue, creates a `VK_KHR_swapchain` swapchain and render targets, then submits a clear pass and presents it. The EGL path creates an ES 3 EGL context and window surface, clears the buffer, and swaps it to the display.
+The **Graphics Test** screen exercises a real Android output surface. Java owns a `SurfaceView`; JNI acquires its `ANativeWindow`; the native presenter tries Vulkan first and falls back to EGL/OpenGL ES 3. The selected render scale changes the `SurfaceView` buffer dimensions with `SurfaceHolder.setFixedSize()`. Consequently the Vulkan swapchain or EGL window surface is created against the smaller buffer, and Android's hardware compositor scales that buffer to the unchanged on-screen view. Changing the slider while the test screen is open reallocates the surface buffer and reattaches the presenter. At 50%, for example, each buffer dimension is half-size and the pixel count is one quarter of the 100% buffer.
 
-This is a host-side GPU presentation smoke test, not yet an OpenXR compositor. It does not consume the graphics objects supplied by an XR app in `XrGraphicsBindingOpenGLESAndroidKHR` or `XrGraphicsBindingVulkanKHR`, does not export OpenXR swapchain images, and does not composite XR views. The activity must be run on a real Android device to confirm the device driver's runtime behavior; GitHub CI only verifies the ARM builds.
+This is a real reduced-resolution presentation target for the host smoke test, not a generic offscreen render target. It reduces work only for rendering directed into this scaled Android surface. It does not yet scale a third-party game's XR eye render targets: the OpenXR session, XR swapchain allocation, and compositor pipeline are not implemented. The mono/stereo selector is also not wired to separate eye views.
+
+The activity must be run on a real Android device to confirm the device driver's runtime behavior; GitHub CI only verifies the ARM builds.
 
 ## Local Quest profiles
 
