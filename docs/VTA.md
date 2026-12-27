@@ -43,6 +43,8 @@ This is a real reduced-resolution presentation target for the host smoke test, n
 
 The activity must be run on a real Android device to confirm the device driver's runtime behavior; GitHub CI only verifies the ARM builds.
 
+The Graphics Test activity also uses Android sticky immersive fullscreen: it hides only the status and navigation bars, allows transient system bars to be revealed with an edge swipe, and reapplies immersive mode when the activity regains focus. Hardware volume keys and Android's volume UI are not intercepted.
+
 ## Local Quest profiles
 
 The Quest 2, Quest Pro, Quest 3, and Quest 3S profiles are local VTA metadata only. They do not:
