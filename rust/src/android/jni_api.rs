@@ -271,6 +271,36 @@ pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeGetHeadPitch
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeApplyTouchHeadSwipe(
+    _env: JNIEnv, _class: JClass, dx_pixels: jfloat, dy_pixels: jfloat, degrees_per_pixel: jfloat,
+) {
+    crate::tracking::with_touch_head_pose(|pose| {
+        pose.apply_swipe(dx_pixels, dy_pixels, degrees_per_pixel);
+    });
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeResetTouchHeadPose(
+    _env: JNIEnv, _class: JClass,
+) {
+    crate::tracking::with_touch_head_pose(|pose| pose.recenter());
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeGetTouchHeadYaw(
+    _env: JNIEnv, _class: JClass,
+) -> jfloat {
+    crate::tracking::with_touch_head_pose(|pose| pose.yaw_degrees)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeGetTouchHeadPitch(
+    _env: JNIEnv, _class: JClass,
+) -> jfloat {
+    crate::tracking::with_touch_head_pose(|pose| pose.pitch_degrees)
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_sstudiozz_ssmeta_NativeBridge_nativeSetMotionEnabled(
     _env: JNIEnv, _class: JClass, enabled: jboolean,
 ) {
