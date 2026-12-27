@@ -19,4 +19,5 @@
         <item name="android:background">@color/surface</item>
         <item name="titleTextColor">@color/primary_text</item>
     </style>
+    <style name="SsMeta" parent="Theme.SsMeta" />
 </resources>

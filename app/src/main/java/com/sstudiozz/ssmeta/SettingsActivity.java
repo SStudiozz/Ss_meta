@@ -5,6 +5,7 @@ import android.view.MenuItem;
 import android.widget.ArrayAdapter;
 import android.widget.CompoundButton;
 import android.widget.Spinner;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -12,7 +13,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SwitchCompat;
 import androidx.appcompat.widget.Toolbar;
 
-/** Full settings. Appearance removed. Logging, Diagnostics, Library, Runtime, Privacy, About. */
+/** Settings for the implemented local library, diagnostics, and VTA input features. */
 public class SettingsActivity extends AppCompatActivity {
 
     private static final String TAG = "SettingsActivity";
@@ -20,21 +21,24 @@ public class SettingsActivity extends AppCompatActivity {
     private Spinner spinnerLogLevel;
     private Spinner spinnerRetention;
     private Spinner spinnerDeviceProfile;
+    private Spinner spinnerDisplayMode;
+    private SeekBar seekRenderScale;
+    private TextView textRenderScale;
     private final String[] deviceProfileIds = {"quest2", "quest_pro", "quest3", "quest3s"};
-    private final String[] deviceProfileLabels = {"Meta Quest 2", "Meta Quest Pro", "Meta Quest 3", "Meta Quest 3S"};
+    private final String[] deviceProfileLabels = {
+            "Meta Quest 2", "Meta Quest Pro", "Meta Quest 3", "Meta Quest 3S"
+    };
+    private final String[] displayModeIds = {"mono", "stereo"};
+    private final String[] displayModeLabels = {"Single screen (mono)", "Dual screen (stereo SBS)"};
     private SwitchCompat switchLogToFile;
     private SwitchCompat switchVerboseDiag;
     private SwitchCompat switchShowNative;
     private SwitchCompat switchConfirmImport;
-    private SwitchCompat switchAutoScan;
+    private SwitchCompat switchMotionInput;
     private SwitchCompat switchKeepScreenOn;
-    private SwitchCompat switchPreferArm64;
-    private SwitchCompat switchAnalytics;
-    private SwitchCompat switchCrashReports;
     private TextView textAppVersion;
     private TextView textNativeVersion;
     private TextView textDeviceIdentity;
-
     private boolean suppressCallbacks = false;
 
     private final String[] logLevels = {
@@ -43,7 +47,6 @@ public class SettingsActivity extends AppCompatActivity {
             LogEntry.Level.WARN.name(),
             LogEntry.Level.ERROR.name()
     };
-
     private final int[] retentionDays = {1, 3, 7, 14, 30};
 
     @Override
@@ -64,23 +67,44 @@ public class SettingsActivity extends AppCompatActivity {
         suppressCallbacks = false;
         wireListeners();
         populateAbout();
+        applyKeepScreenOn();
 
         Logger.info(TAG, "SettingsActivity opened");
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        applyKeepScreenOn();
+    }
+
+    @Override
+    protected void onPause() {
+        getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        super.onPause();
+    }
+
+    private void applyKeepScreenOn() {
+        if (SettingsManager.isKeepScreenOn(this)) {
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } else {
+            getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
     }
 
     private void bindViews() {
         spinnerLogLevel = findViewById(R.id.spinner_log_level);
         spinnerRetention = findViewById(R.id.spinner_log_retention);
         spinnerDeviceProfile = findViewById(R.id.spinner_device_profile);
+        spinnerDisplayMode = findViewById(R.id.spinner_display_mode);
+        seekRenderScale = findViewById(R.id.seek_render_scale);
+        textRenderScale = findViewById(R.id.text_render_scale);
         switchLogToFile = findViewById(R.id.switch_log_to_file);
         switchVerboseDiag = findViewById(R.id.switch_verbose_diagnostics);
         switchShowNative = findViewById(R.id.switch_show_native_status);
         switchConfirmImport = findViewById(R.id.switch_confirm_import);
-        switchAutoScan = findViewById(R.id.switch_auto_scan);
+        switchMotionInput = findViewById(R.id.switch_motion_input);
         switchKeepScreenOn = findViewById(R.id.switch_keep_screen_on);
-        switchPreferArm64 = findViewById(R.id.switch_prefer_arm64);
-        switchAnalytics = findViewById(R.id.switch_analytics);
-        switchCrashReports = findViewById(R.id.switch_crash_reports);
         textAppVersion = findViewById(R.id.text_app_version);
         textNativeVersion = findViewById(R.id.text_native_version);
         textDeviceIdentity = findViewById(R.id.text_device_identity);
@@ -103,6 +127,11 @@ public class SettingsActivity extends AppCompatActivity {
                 this, android.R.layout.simple_spinner_item, deviceProfileLabels);
         profileAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spinnerDeviceProfile.setAdapter(profileAdapter);
+
+        ArrayAdapter<String> displayModeAdapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_item, displayModeLabels);
+        displayModeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerDisplayMode.setAdapter(displayModeAdapter);
     }
 
     private void loadFromPrefs() {
@@ -129,31 +158,39 @@ public class SettingsActivity extends AppCompatActivity {
         String profileId = SettingsManager.getDeviceProfile(this);
         int profilePos = 0;
         for (int i = 0; i < deviceProfileIds.length; i++) {
-            if (deviceProfileIds[i].equals(profileId)) { profilePos = i; break; }
+            if (deviceProfileIds[i].equals(profileId)) {
+                profilePos = i;
+                break;
+            }
         }
         spinnerDeviceProfile.setSelection(profilePos);
-        if (NativeBridge.isLibraryLoaded()) NativeBridge.setDeviceProfile(deviceProfileIds[profilePos]);
+        if (NativeBridge.isLibraryLoaded()) {
+            NativeBridge.setDeviceProfile(deviceProfileIds[profilePos]);
+        }
         refreshDeviceIdentity();
+
+        String displayMode = SettingsManager.getDisplayMode(this);
+        spinnerDisplayMode.setSelection("stereo".equals(displayMode) ? 1 : 0);
+        int renderScale = SettingsManager.getRenderScalePercent(this);
+        seekRenderScale.setProgress(renderScale - 25);
+        textRenderScale.setText(getString(R.string.render_scale_value, renderScale));
 
         switchLogToFile.setChecked(SettingsManager.isLogToFile(this));
         switchVerboseDiag.setChecked(SettingsManager.isVerboseDiagnostics(this));
         switchShowNative.setChecked(SettingsManager.isShowNativeStatus(this));
         switchConfirmImport.setChecked(SettingsManager.isConfirmImport(this));
-        switchAutoScan.setChecked(SettingsManager.isAutoScanLibrary(this));
+        switchMotionInput.setChecked(SettingsManager.isMotionInputEnabled(this));
         switchKeepScreenOn.setChecked(SettingsManager.isKeepScreenOn(this));
-        switchPreferArm64.setChecked(SettingsManager.isPreferArm64(this));
-        switchAnalytics.setChecked(false);
-        switchCrashReports.setChecked(false);
-        switchAnalytics.setEnabled(false);
-        switchCrashReports.setEnabled(false);
     }
 
     private void wireListeners() {
         spinnerLogLevel.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             @Override
-            public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
-                if (suppressCallbacks) return;
-                SettingsManager.setLogLevel(SettingsActivity.this, logLevels[position]);
+            public void onItemSelected(android.widget.AdapterView<?> parent,
+                                       android.view.View view, int position, long id) {
+                if (!suppressCallbacks) {
+                    SettingsManager.setLogLevel(SettingsActivity.this, logLevels[position]);
+                }
             }
             @Override
             public void onNothingSelected(android.widget.AdapterView<?> parent) {}
@@ -161,7 +198,8 @@ public class SettingsActivity extends AppCompatActivity {
 
         spinnerDeviceProfile.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             @Override
-            public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
+            public void onItemSelected(android.widget.AdapterView<?> parent,
+                                       android.view.View view, int position, long id) {
                 if (suppressCallbacks) return;
                 SettingsManager.setDeviceProfile(SettingsActivity.this, deviceProfileIds[position]);
                 refreshDeviceIdentity();
@@ -170,11 +208,37 @@ public class SettingsActivity extends AppCompatActivity {
             public void onNothingSelected(android.widget.AdapterView<?> parent) {}
         });
 
+        spinnerDisplayMode.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(android.widget.AdapterView<?> parent,
+                                       android.view.View view, int position, long id) {
+                if (!suppressCallbacks) {
+                    SettingsManager.setDisplayMode(SettingsActivity.this, displayModeIds[position]);
+                }
+            }
+            @Override
+            public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+        });
+
+        seekRenderScale.setMax(75);
+        seekRenderScale.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                int percent = progress + 25;
+                textRenderScale.setText(getString(R.string.render_scale_value, percent));
+                if (fromUser) SettingsManager.setRenderScalePercent(SettingsActivity.this, percent);
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+
         spinnerRetention.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             @Override
-            public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position, long id) {
-                if (suppressCallbacks) return;
-                SettingsManager.setLogRetentionDays(SettingsActivity.this, retentionDays[position]);
+            public void onItemSelected(android.widget.AdapterView<?> parent,
+                                       android.view.View view, int position, long id) {
+                if (!suppressCallbacks) {
+                    SettingsManager.setLogRetentionDays(SettingsActivity.this, retentionDays[position]);
+                }
             }
             @Override
             public void onNothingSelected(android.widget.AdapterView<?> parent) {}
@@ -191,12 +255,11 @@ public class SettingsActivity extends AppCompatActivity {
                 SettingsManager.setShowNativeStatus(this, checked);
             } else if (id == R.id.switch_confirm_import) {
                 SettingsManager.setConfirmImport(this, checked);
-            } else if (id == R.id.switch_auto_scan) {
-                SettingsManager.setAutoScanLibrary(this, checked);
+            } else if (id == R.id.switch_motion_input) {
+                SettingsManager.setMotionInputEnabled(this, checked);
             } else if (id == R.id.switch_keep_screen_on) {
                 SettingsManager.setKeepScreenOn(this, checked);
-            } else if (id == R.id.switch_prefer_arm64) {
-                SettingsManager.setPreferArm64(this, checked);
+                applyKeepScreenOn();
             }
         };
 
@@ -204,14 +267,12 @@ public class SettingsActivity extends AppCompatActivity {
         switchVerboseDiag.setOnCheckedChangeListener(listener);
         switchShowNative.setOnCheckedChangeListener(listener);
         switchConfirmImport.setOnCheckedChangeListener(listener);
-        switchAutoScan.setOnCheckedChangeListener(listener);
+        switchMotionInput.setOnCheckedChangeListener(listener);
         switchKeepScreenOn.setOnCheckedChangeListener(listener);
-        switchPreferArm64.setOnCheckedChangeListener(listener);
     }
 
     private void refreshDeviceIdentity() {
-        String identity = NativeBridge.getDeviceIdentity();
-        textDeviceIdentity.setText(identity);
+        textDeviceIdentity.setText(NativeBridge.getDeviceIdentity());
     }
 
     private void populateAbout() {

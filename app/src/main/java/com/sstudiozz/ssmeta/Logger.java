@@ -57,13 +57,9 @@ public final class Logger {
         }
         appContext = context.getApplicationContext();
 
-        // Restore preferred log level from settings if available
-        try {
-            String levelName = SettingsManager.getLogLevel(appContext);
-            minLevel = LogEntry.Level.valueOf(levelName);
-        } catch (Exception ignored) {
-            minLevel = LogEntry.Level.DEBUG;
-        }
+        // Restore effective log level and prune expired log files.
+        minLevel = SettingsManager.getEffectiveLogLevel(appContext);
+        cleanupExpiredLogs();
 
         startWriterThread();
         info(TAG, "Logger initialized. minLevel=" + minLevel.name());
@@ -148,8 +144,9 @@ public final class Logger {
             }
         }
 
-        // Queue for asynchronous file write
-        if (!writeQueue.offer(entry)) {
+        // File logging is an explicit user setting; in-memory diagnostics remain available.
+        if (appContext != null && SettingsManager.isLogToFile(appContext)
+                && !writeQueue.offer(entry)) {
             Log.e(TAG, "Failed to enqueue log entry");
         }
     }
@@ -227,14 +224,31 @@ public final class Logger {
             current = new File(dir, name);
         }
 
-        if (files != null && files.length >= MAX_LOG_FILES) {
-            for (int i = MAX_LOG_FILES - 1; i < files.length; i++) {
+        if (files != null && files.length > MAX_LOG_FILES) {
+            for (int i = MAX_LOG_FILES; i < files.length; i++) {
                 //noinspection ResultOfMethodCallIgnored
                 files[i].delete();
             }
         }
 
         return current;
+    }
+
+    public static void cleanupExpiredLogs() {
+        File dir = getLogDirectory();
+        if (dir == null || !dir.isDirectory()) return;
+        long retentionDays = SettingsManager.getLogRetentionDays(appContext);
+        long cutoff = System.currentTimeMillis()
+                - retentionDays * 24L * 60L * 60L * 1000L;
+        File[] files = dir.listFiles((d, name) ->
+                name.startsWith(LOG_FILE_PREFIX) && name.endsWith(LOG_FILE_SUFFIX));
+        if (files == null) return;
+        for (File file : files) {
+            if (file.lastModified() < cutoff) {
+                //noinspection ResultOfMethodCallIgnored
+                file.delete();
+            }
+        }
     }
 
     private static void startWriterThread() {

@@ -1,5 +1,7 @@
 package com.sstudiozz.ssmeta;
 
+import android.view.Surface;
+
 /** JNI bridge to the native VTA engine. The native library reports its Cargo package version. See docs/VTA.md. */
 public final class NativeBridge {
 
@@ -22,6 +24,9 @@ public final class NativeBridge {
     }
 
     private NativeBridge() {}
+
+    /** Reports the result of the one-time static library load attempt. */
+    public static boolean loadLibrary() { return libraryLoaded; }
 
     public static boolean isLibraryLoaded() { return libraryLoaded; }
     public static String getLoadError() { return loadError; }
@@ -89,9 +94,36 @@ public final class NativeBridge {
         try { return nativeCapabilities(); } catch (Throwable t) { return "error"; }
     }
 
+    /** Store capabilities probed from Android; hardware support is not GPU initialization. */
+    public static void setDetectedCapabilities(
+            boolean vulkan, boolean gles3, boolean rotationVector) {
+        if (!libraryLoaded) return;
+        try {
+            nativeSetDetectedCapabilities(vulkan, gles3, rotationVector);
+        } catch (Throwable t) {
+            Logger.error(TAG, "setDetectedCapabilities failed", t);
+        }
+    }
+
     public static String extensionReport() {
         if (!libraryLoaded) return "library_not_loaded";
         try { return nativeExtensionReport(); } catch (Throwable t) { return "error"; }
+    }
+
+    public static String attachGraphicsSurface(Surface surface, boolean preferVulkan) {
+        if (!libraryLoaded || surface == null) return "graphics_error: native library or surface unavailable";
+        try { return nativeAttachGraphicsSurface(surface, preferVulkan); }
+        catch (Throwable t) { return "graphics_error: " + t.getMessage(); }
+    }
+
+    public static boolean drawGraphicsFrame() {
+        if (!libraryLoaded) return false;
+        try { return nativeDrawGraphicsFrame(); } catch (Throwable t) { return false; }
+    }
+
+    public static void detachGraphicsSurface() {
+        if (!libraryLoaded) return;
+        try { nativeDetachGraphicsSurface(); } catch (Throwable t) { Logger.error(TAG, "detach graphics failed", t); }
     }
 
     public static String selectGraphics(boolean preferVulkan) {
@@ -144,6 +176,28 @@ public final class NativeBridge {
         try { return nativeGetHeadPitch(); } catch (Throwable t) { return 0f; }
     }
 
+    /** Apply a drag delta to the simulated two-axis mobile head pose. */
+    public static void applyTouchHeadSwipe(float dxPixels, float dyPixels, float degreesPerPixel) {
+        if (!libraryLoaded) return;
+        try { nativeApplyTouchHeadSwipe(dxPixels, dyPixels, degreesPerPixel); }
+        catch (Throwable t) { Logger.error(TAG, "applyTouchHeadSwipe failed", t); }
+    }
+
+    public static void resetTouchHeadPose() {
+        if (!libraryLoaded) return;
+        try { nativeResetTouchHeadPose(); } catch (Throwable t) { Logger.error(TAG, "resetTouchHeadPose failed", t); }
+    }
+
+    public static float getTouchHeadYaw() {
+        if (!libraryLoaded) return 0f;
+        try { return nativeGetTouchHeadYaw(); } catch (Throwable t) { return 0f; }
+    }
+
+    public static float getTouchHeadPitch() {
+        if (!libraryLoaded) return 0f;
+        try { return nativeGetTouchHeadPitch(); } catch (Throwable t) { return 0f; }
+    }
+
     public static void setMotionEnabled(boolean enabled) {
         if (!libraryLoaded) return;
         try { nativeSetMotionEnabled(enabled); } catch (Throwable t) { Logger.error(TAG, "setMotionEnabled failed", t); }
@@ -167,6 +221,10 @@ public final class NativeBridge {
     private static native String nativeCapabilities();
     private static native String nativeExtensionReport();
     private static native String nativeSelectGraphics(boolean preferVulkan);
+    private static native String nativeAttachGraphicsSurface(Surface surface, boolean preferVulkan);
+    private static native boolean nativeDrawGraphicsFrame();
+    private static native void nativeDetachGraphicsSurface();
+    private static native void nativeSetDetectedCapabilities(boolean vulkan, boolean gles3, boolean rotationVector);
     private static native void nativeSetStick(int stick, float dx, float dy, float radius);
     private static native void nativeReleaseStick(int stick);
     private static native float nativeGetStickX(int stick);
@@ -176,6 +234,10 @@ public final class NativeBridge {
     private static native void nativeRecalibrateMotion();
     private static native float nativeGetHeadYaw();
     private static native float nativeGetHeadPitch();
+    private static native void nativeApplyTouchHeadSwipe(float dxPixels, float dyPixels, float degreesPerPixel);
+    private static native void nativeResetTouchHeadPose();
+    private static native float nativeGetTouchHeadYaw();
+    private static native float nativeGetTouchHeadPitch();
     private static native void nativeSetMotionEnabled(boolean enabled);
     private static native String nativeInitLog();
 }

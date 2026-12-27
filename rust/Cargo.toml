@@ -20,6 +20,7 @@ glam = "0.29"
 jni = "0.21"
 android_logger = "0.14"
 ndk-sys = "0.6"
+ash = "0.37.3"
 
 [dev-dependencies]
 approx = "0.5"

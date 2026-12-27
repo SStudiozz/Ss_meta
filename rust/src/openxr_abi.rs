@@ -11,7 +11,7 @@
 //! OpenXR-SDK public header. Keep additions synchronized with that header.
 
 use once_cell::sync::Lazy;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::{c_char, c_void, CStr};
 use std::mem::{size_of, transmute_copy};
 use std::ptr;
@@ -47,6 +47,8 @@ pub const XR_TYPE_EXTENSION_PROPERTIES: XrStructureType = 2;
 pub const XR_TYPE_INSTANCE_CREATE_INFO: XrStructureType = 3;
 pub const XR_TYPE_SYSTEM_GET_INFO: XrStructureType = 4;
 pub const XR_TYPE_SYSTEM_PROPERTIES: XrStructureType = 5;
+pub const XR_TYPE_GRAPHICS_REQUIREMENTS_OPENGL_ES_KHR: XrStructureType = 1_000_024_002;
+pub const XR_TYPE_GRAPHICS_REQUIREMENTS_VULKAN_KHR: XrStructureType = 1_000_090_002;
 
 pub const XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY: XrFormFactor = 1;
 pub const XR_FORM_FACTOR_HANDHELD_DISPLAY: XrFormFactor = 2;
@@ -61,6 +63,12 @@ pub const XR_MAX_SYSTEM_NAME_SIZE: usize = 256;
 const XR_API_VERSION_1_0_0: XrVersion = 1u64 << 48;
 const XR_NULL_SYSTEM_ID: XrSystemId = 0;
 const HANDLE_TOKEN_SEED: u64 = 0x5353_4d45_5441_0001;
+const XR_KHR_OPENGL_ES_ENABLE: &str = "XR_KHR_opengl_es_enable";
+const XR_KHR_VULKAN_ENABLE: &str = "XR_KHR_vulkan_enable";
+const XR_KHR_OPENGL_ES_ENABLE_SPEC_VERSION: u32 = 8;
+const XR_KHR_VULKAN_ENABLE_SPEC_VERSION: u32 = 8;
+const XR_MAKE_VERSION_3_0_0: XrVersion = 3u64 << 48;
+const VK_API_VERSION_1_0: u64 = 1u64 << 22;
 
 #[allow(non_camel_case_types)]
 #[repr(C)]
@@ -111,6 +119,24 @@ pub struct XrInstanceCreateInfo {
     pub enabled_api_layer_names: *const *const c_char,
     pub enabled_extension_count: u32,
     pub enabled_extension_names: *const *const c_char,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct XrGraphicsRequirementsOpenGLESKHR {
+    pub type_: XrStructureType,
+    pub next: *mut c_void,
+    pub min_api_version_supported: XrVersion,
+    pub max_api_version_supported: XrVersion,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct XrGraphicsRequirementsVulkanKHR {
+    pub type_: XrStructureType,
+    pub next: *mut c_void,
+    pub min_api_version_supported: u64,
+    pub max_api_version_supported: u64,
 }
 
 #[repr(C)]
@@ -208,6 +234,21 @@ type PfnXrGetSystem =
     unsafe extern "system" fn(XrInstance, *const XrSystemGetInfo, *mut XrSystemId) -> XrResult;
 type PfnXrGetSystemProperties =
     unsafe extern "system" fn(XrInstance, XrSystemId, *mut XrSystemProperties) -> XrResult;
+type PfnXrGetOpenGLESGraphicsRequirementsKHR = unsafe extern "system" fn(
+    XrInstance, XrSystemId, *mut XrGraphicsRequirementsOpenGLESKHR,
+) -> XrResult;
+type PfnXrGetVulkanGraphicsRequirementsKHR = unsafe extern "system" fn(
+    XrInstance, XrSystemId, *mut XrGraphicsRequirementsVulkanKHR,
+) -> XrResult;
+type PfnXrGetVulkanInstanceExtensionsKHR = unsafe extern "system" fn(
+    XrInstance, XrSystemId, u32, *mut u32, *mut c_char,
+) -> XrResult;
+type PfnXrGetVulkanDeviceExtensionsKHR = unsafe extern "system" fn(
+    XrInstance, XrSystemId, u32, *mut u32, *mut c_char,
+) -> XrResult;
+type PfnXrGetVulkanGraphicsDeviceKHR = unsafe extern "system" fn(
+    XrInstance, XrSystemId, *mut c_void, *mut *mut c_void,
+) -> XrResult;
 
 struct HandleStorage {
     _token: u64,
@@ -217,6 +258,7 @@ struct InstanceContext {
     _storage: Box<HandleStorage>,
     system_id: XrSystemId,
     identity: VirtualDeviceIdentity,
+    enabled_extensions: HashSet<String>,
 }
 
 static NEXT_SYSTEM_ID: AtomicU64 = AtomicU64::new(1);
@@ -248,6 +290,28 @@ fn make_proc<T: Copy>(function: T) -> PfnXrVoidFunction {
 
 fn valid_instance(instance: XrInstance) -> bool {
     !instance.is_null() && instances().contains_key(&(instance as usize))
+}
+
+fn extension_supported(name: &str, vulkan: bool, gles: bool) -> bool {
+    match name {
+        XR_KHR_VULKAN_ENABLE => vulkan,
+        XR_KHR_OPENGL_ES_ENABLE => gles,
+        _ => false,
+    }
+}
+
+fn device_graphics_support() -> (bool, bool) {
+    with_engine(|engine| (
+        engine.capabilities.supports_vulkan,
+        engine.capabilities.supports_gles,
+    ))
+}
+
+fn instance_has_extension(instance: XrInstance, extension: &str) -> bool {
+    instances()
+        .get(&(instance as usize))
+        .map(|context| context.enabled_extensions.contains(extension))
+        .unwrap_or(false)
 }
 
 /// Loader/runtime interface negotiation (OpenXR loader interface v1).
@@ -293,8 +357,7 @@ pub unsafe extern "system" fn xrNegotiateLoaderRuntimeInterface(
     XR_SUCCESS
 }
 
-/// Enumerates optional instance extensions. SS_META advertises none until an
-/// extension is implemented end-to-end.
+/// Enumerates the graphics API extensions whose Android hardware feature probes passed.
 #[no_mangle]
 pub unsafe extern "system" fn xrEnumerateInstanceExtensionProperties(
     layer_name: *const c_char,
@@ -311,6 +374,22 @@ pub unsafe extern "system" fn xrEnumerateInstanceExtensionProperties(
     }
     if property_capacity_input > 0 && properties.is_null() {
         return XR_ERROR_VALIDATION_FAILURE;
+    }
+    let (vulkan, gles) = device_graphics_support();
+    let mut supported: Vec<(&str, u32)> = Vec::new();
+    if gles { supported.push((XR_KHR_OPENGL_ES_ENABLE, XR_KHR_OPENGL_ES_ENABLE_SPEC_VERSION)); }
+    if vulkan { supported.push((XR_KHR_VULKAN_ENABLE, XR_KHR_VULKAN_ENABLE_SPEC_VERSION)); }
+    *property_count_output = supported.len() as u32;
+    if property_capacity_input < supported.len() as u32 {
+        return if property_capacity_input == 0 { XR_SUCCESS } else { XR_ERROR_SIZE_INSUFFICIENT };
+    }
+    for (index, (name, version)) in supported.iter().enumerate() {
+        let output = &mut *properties.add(index);
+        if output.type_ != XR_TYPE_EXTENSION_PROPERTIES || !output.next.is_null() {
+            return XR_ERROR_VALIDATION_FAILURE;
+        }
+        copy_c_string(&mut output.extension_name, name);
+        output.extension_version = *version;
     }
     XR_SUCCESS
 }
@@ -330,8 +409,7 @@ pub unsafe extern "system" fn xrEnumerateApiLayerProperties(
     XR_SUCCESS
 }
 
-/// Creates an app-local VTA instance. Supports OpenXR API 1.0.0 and no optional
-/// API layers or extensions yet.
+/// Creates an app-local VTA instance and records enabled graphics extensions.
 #[export_name = "vta_xrCreateInstance"]
 pub unsafe extern "system" fn xrCreateInstance(
     create_info: *const XrInstanceCreateInfo,
@@ -362,11 +440,26 @@ pub unsafe extern "system" fn xrCreateInstance(
         }
         return XR_ERROR_API_LAYER_NOT_PRESENT;
     }
+    let (vulkan_supported, gles_supported) = device_graphics_support();
+    let mut enabled_extensions = HashSet::new();
     if info.enabled_extension_count > 0 {
         if info.enabled_extension_names.is_null() {
             return XR_ERROR_VALIDATION_FAILURE;
         }
-        return XR_ERROR_EXTENSION_NOT_PRESENT;
+        for index in 0..info.enabled_extension_count as usize {
+            let extension_ptr = *info.enabled_extension_names.add(index);
+            if extension_ptr.is_null() { return XR_ERROR_VALIDATION_FAILURE; }
+            let extension = match CStr::from_ptr(extension_ptr).to_str() {
+                Ok(value) => value,
+                Err(_) => return XR_ERROR_EXTENSION_NOT_PRESENT,
+            };
+            if !extension_supported(extension, vulkan_supported, gles_supported) {
+                return XR_ERROR_EXTENSION_NOT_PRESENT;
+            }
+            if !enabled_extensions.insert(extension.to_owned()) {
+                return XR_ERROR_VALIDATION_FAILURE;
+            }
+        }
     }
 
     let identity = with_engine(|engine| engine.device_identity.clone());
@@ -386,6 +479,7 @@ pub unsafe extern "system" fn xrCreateInstance(
             _storage: storage,
             system_id,
             identity,
+            enabled_extensions,
         },
     );
     *instance_out = handle;
@@ -477,7 +571,182 @@ pub unsafe extern "system" fn xrGetSystemProperties(
     XR_SUCCESS
 }
 
-/// Resolves the subset of core commands exported by this app-local ABI.
+#[no_mangle]
+pub unsafe extern "system" fn xrGetOpenGLESGraphicsRequirementsKHR(
+    instance: XrInstance,
+    system_id: XrSystemId,
+    requirements: *mut XrGraphicsRequirementsOpenGLESKHR,
+) -> XrResult {
+    if requirements.is_null() { return XR_ERROR_VALIDATION_FAILURE; }
+    if instance.is_null() { return XR_ERROR_HANDLE_INVALID; }
+    let output = &mut *requirements;
+    if output.type_ != XR_TYPE_GRAPHICS_REQUIREMENTS_OPENGL_ES_KHR || !output.next.is_null() {
+        return XR_ERROR_VALIDATION_FAILURE;
+    }
+    if !instance_has_extension(instance, XR_KHR_OPENGL_ES_ENABLE) {
+        return XR_ERROR_FUNCTION_UNSUPPORTED;
+    }
+    let registry = instances();
+    let context = match registry.get(&(instance as usize)) {
+        Some(context) => context,
+        None => return XR_ERROR_HANDLE_INVALID,
+    };
+    if system_id == XR_NULL_SYSTEM_ID || context.system_id != system_id {
+        return XR_ERROR_SYSTEM_INVALID;
+    }
+    output.min_api_version_supported = XR_MAKE_VERSION_3_0_0;
+    output.max_api_version_supported = XR_MAKE_VERSION_3_0_0;
+    XR_SUCCESS
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn xrGetVulkanGraphicsRequirementsKHR(
+    instance: XrInstance,
+    system_id: XrSystemId,
+    requirements: *mut XrGraphicsRequirementsVulkanKHR,
+) -> XrResult {
+    if requirements.is_null() { return XR_ERROR_VALIDATION_FAILURE; }
+    if instance.is_null() { return XR_ERROR_HANDLE_INVALID; }
+    let output = &mut *requirements;
+    if output.type_ != XR_TYPE_GRAPHICS_REQUIREMENTS_VULKAN_KHR || !output.next.is_null() {
+        return XR_ERROR_VALIDATION_FAILURE;
+    }
+    if !instance_has_extension(instance, XR_KHR_VULKAN_ENABLE) {
+        return XR_ERROR_FUNCTION_UNSUPPORTED;
+    }
+    let registry = instances();
+    let context = match registry.get(&(instance as usize)) {
+        Some(context) => context,
+        None => return XR_ERROR_HANDLE_INVALID,
+    };
+    if system_id == XR_NULL_SYSTEM_ID || context.system_id != system_id {
+        return XR_ERROR_SYSTEM_INVALID;
+    }
+    output.min_api_version_supported = VK_API_VERSION_1_0;
+    output.max_api_version_supported = VK_API_VERSION_1_0;
+    XR_SUCCESS
+}
+
+/// The current runtime has no compositor-owned Vulkan interop requirements.
+unsafe fn write_empty_extension_string(
+    capacity: u32,
+    count_out: *mut u32,
+    buffer: *mut c_char,
+) -> XrResult {
+    if count_out.is_null() { return XR_ERROR_VALIDATION_FAILURE; }
+    *count_out = 1; // The empty string still requires its terminating NUL.
+    if capacity == 0 { return XR_SUCCESS; }
+    if buffer.is_null() { return XR_ERROR_VALIDATION_FAILURE; }
+    if capacity < 1 { return XR_ERROR_SIZE_INSUFFICIENT; }
+    *buffer = 0;
+    XR_SUCCESS
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn xrGetVulkanInstanceExtensionsKHR(
+    instance: XrInstance,
+    system_id: XrSystemId,
+    buffer_capacity_input: u32,
+    buffer_count_output: *mut u32,
+    buffer: *mut c_char,
+) -> XrResult {
+    if !validate_vulkan_instance(instance, system_id) { return XR_ERROR_HANDLE_INVALID; }
+    write_empty_extension_string(buffer_capacity_input, buffer_count_output, buffer)
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn xrGetVulkanDeviceExtensionsKHR(
+    instance: XrInstance,
+    system_id: XrSystemId,
+    buffer_capacity_input: u32,
+    buffer_count_output: *mut u32,
+    buffer: *mut c_char,
+) -> XrResult {
+    if !validate_vulkan_instance(instance, system_id) { return XR_ERROR_HANDLE_INVALID; }
+    write_empty_extension_string(buffer_capacity_input, buffer_count_output, buffer)
+}
+
+fn validate_vulkan_instance(instance: XrInstance, system_id: XrSystemId) -> bool {
+    if instance.is_null() || !instance_has_extension(instance, XR_KHR_VULKAN_ENABLE) {
+        return false;
+    }
+    instances().get(&(instance as usize))
+        .map(|context| context.system_id == system_id && system_id != XR_NULL_SYSTEM_ID)
+        .unwrap_or(false)
+}
+
+#[cfg(target_os = "android")]
+#[link(name = "dl")]
+extern "C" {
+    fn dlopen(filename: *const c_char, flags: i32) -> *mut c_void;
+    fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
+}
+
+#[cfg(target_os = "android")]
+fn enumerate_first_vulkan_physical_device(vk_instance: *mut c_void) -> Result<*mut c_void, ()> {
+    use std::ffi::CString;
+    use std::mem::transmute_copy;
+
+    type VkVoidFunction = Option<unsafe extern "system" fn()>;
+    type VkGetInstanceProcAddr = unsafe extern "system" fn(
+        *mut c_void, *const c_char,
+    ) -> VkVoidFunction;
+    type VkEnumeratePhysicalDevices = unsafe extern "system" fn(
+        *mut c_void, *mut u32, *mut *mut c_void,
+    ) -> i32;
+
+    static VULKAN_LIBRARY: Lazy<usize> = Lazy::new(|| unsafe {
+        let library = CString::new("libvulkan.so").unwrap();
+        dlopen(library.as_ptr(), 2) as usize // RTLD_NOW; keep loaded for process lifetime.
+    });
+    let library = *VULKAN_LIBRARY as *mut c_void;
+    if library.is_null() || vk_instance.is_null() { return Err(()); }
+
+    let symbol = CString::new("vkGetInstanceProcAddr").unwrap();
+    let get_proc_raw = unsafe { dlsym(library, symbol.as_ptr()) };
+    if get_proc_raw.is_null() { return Err(()); }
+    let get_proc: VkGetInstanceProcAddr = unsafe { transmute_copy(&get_proc_raw) };
+    let enumerate_name = CString::new("vkEnumeratePhysicalDevices").unwrap();
+    let enumerate_raw = unsafe { get_proc(vk_instance, enumerate_name.as_ptr()) };
+    let enumerate_raw = match enumerate_raw { Some(value) => value, None => return Err(()) };
+    let enumerate: VkEnumeratePhysicalDevices = unsafe { transmute_copy(&enumerate_raw) };
+
+    let mut count = 0u32;
+    if unsafe { enumerate(vk_instance, &mut count, ptr::null_mut()) } != 0 || count == 0 {
+        return Err(());
+    }
+    let mut devices = vec![ptr::null_mut(); count as usize];
+    let result = unsafe { enumerate(vk_instance, &mut count, devices.as_mut_ptr()) };
+    if result != 0 || count == 0 { return Err(()); }
+    Ok(devices[0])
+}
+
+#[cfg(not(target_os = "android"))]
+fn enumerate_first_vulkan_physical_device(_vk_instance: *mut c_void) -> Result<*mut c_void, ()> {
+    Err(())
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn xrGetVulkanGraphicsDeviceKHR(
+    instance: XrInstance,
+    system_id: XrSystemId,
+    vk_instance: *mut c_void,
+    physical_device_out: *mut *mut c_void,
+) -> XrResult {
+    if physical_device_out.is_null() { return XR_ERROR_VALIDATION_FAILURE; }
+    *physical_device_out = ptr::null_mut();
+    if vk_instance.is_null() { return XR_ERROR_VALIDATION_FAILURE; }
+    if !validate_vulkan_instance(instance, system_id) { return XR_ERROR_HANDLE_INVALID; }
+    match enumerate_first_vulkan_physical_device(vk_instance) {
+        Ok(device) if !device.is_null() => {
+            *physical_device_out = device;
+            XR_SUCCESS
+        }
+        _ => XR_ERROR_INITIALIZATION_FAILED,
+    }
+}
+
+/// Resolves the subset of core commands and enabled graphics-extension commands exported by this ABI.
 #[export_name = "vta_xrGetInstanceProcAddr"]
 pub unsafe extern "system" fn xrGetInstanceProcAddr(
     instance: XrInstance,
@@ -514,6 +783,21 @@ pub unsafe extern "system" fn xrGetInstanceProcAddr(
         b"xrDestroyInstance" => make_proc(xrDestroyInstance as PfnXrDestroyInstance),
         b"xrGetSystem" => make_proc(xrGetSystem as PfnXrGetSystem),
         b"xrGetSystemProperties" => make_proc(xrGetSystemProperties as PfnXrGetSystemProperties),
+        b"xrGetOpenGLESGraphicsRequirementsKHR" if instance_has_extension(instance, XR_KHR_OPENGL_ES_ENABLE) => make_proc(
+            xrGetOpenGLESGraphicsRequirementsKHR as PfnXrGetOpenGLESGraphicsRequirementsKHR,
+        ),
+        b"xrGetVulkanGraphicsRequirementsKHR" if instance_has_extension(instance, XR_KHR_VULKAN_ENABLE) => make_proc(
+            xrGetVulkanGraphicsRequirementsKHR as PfnXrGetVulkanGraphicsRequirementsKHR,
+        ),
+        b"xrGetVulkanInstanceExtensionsKHR" if instance_has_extension(instance, XR_KHR_VULKAN_ENABLE) => make_proc(
+            xrGetVulkanInstanceExtensionsKHR as PfnXrGetVulkanInstanceExtensionsKHR,
+        ),
+        b"xrGetVulkanDeviceExtensionsKHR" if instance_has_extension(instance, XR_KHR_VULKAN_ENABLE) => make_proc(
+            xrGetVulkanDeviceExtensionsKHR as PfnXrGetVulkanDeviceExtensionsKHR,
+        ),
+        b"xrGetVulkanGraphicsDeviceKHR" if instance_has_extension(instance, XR_KHR_VULKAN_ENABLE) => make_proc(
+            xrGetVulkanGraphicsDeviceKHR as PfnXrGetVulkanGraphicsDeviceKHR,
+        ),
         _ => return XR_ERROR_FUNCTION_UNSUPPORTED,
     };
     *function_out = function;
@@ -552,7 +836,55 @@ mod tests {
     }
 
     #[test]
-    fn global_enumeration_reports_no_unimplemented_extensions_or_layers() {
+    fn graphics_extension_support_tracks_detected_device_features() {
+        assert!(extension_supported(XR_KHR_VULKAN_ENABLE, true, false));
+        assert!(!extension_supported(XR_KHR_VULKAN_ENABLE, false, true));
+        assert!(extension_supported(XR_KHR_OPENGL_ES_ENABLE, false, true));
+        assert!(!extension_supported(XR_KHR_OPENGL_ES_ENABLE, true, false));
+        assert!(!extension_supported("XR_KHR_unknown_graphics", true, true));
+    }
+
+    #[test]
+    fn empty_vulkan_extension_lists_follow_openxr_buffer_count_rules() {
+        unsafe {
+            let mut count = 0u32;
+            assert_eq!(
+                write_empty_extension_string(0, &mut count, ptr::null_mut()),
+                XR_SUCCESS
+            );
+            assert_eq!(count, 1);
+
+            let mut buffer = [99 as c_char; 1];
+            assert_eq!(
+                write_empty_extension_string(1, &mut count, buffer.as_mut_ptr()),
+                XR_SUCCESS
+            );
+            assert_eq!(count, 1);
+            assert_eq!(buffer[0], 0);
+
+            assert_eq!(
+                write_empty_extension_string(1, &mut count, ptr::null_mut()),
+                XR_ERROR_VALIDATION_FAILURE
+            );
+            assert_eq!(
+                write_empty_extension_string(0, ptr::null_mut(), ptr::null_mut()),
+                XR_ERROR_VALIDATION_FAILURE
+            );
+        }
+    }
+
+    #[test]
+    fn graphics_requirement_structures_match_openxr_pointer_layout() {
+        let pointer_size = size_of::<*const c_void>();
+        // type + ABI alignment padding + next pointer + two 64-bit versions.
+        assert_eq!(size_of::<XrGraphicsRequirementsOpenGLESKHR>(), 24 + pointer_size);
+        assert_eq!(size_of::<XrGraphicsRequirementsVulkanKHR>(), 24 + pointer_size);
+        assert_eq!(XR_TYPE_GRAPHICS_REQUIREMENTS_OPENGL_ES_KHR, 1_000_024_002);
+        assert_eq!(XR_TYPE_GRAPHICS_REQUIREMENTS_VULKAN_KHR, 1_000_090_002);
+    }
+
+    #[test]
+    fn global_enumeration_reports_only_available_extensions_and_no_api_layers() {
         unsafe {
             let mut extension_count = 99;
             assert_eq!(xrEnumerateInstanceExtensionProperties(ptr::null(), 0, &mut extension_count, ptr::null_mut()), XR_SUCCESS);
@@ -616,7 +948,7 @@ mod tests {
             assert_eq!(properties.system_id, system_id);
             assert_eq!(
                 CStr::from_ptr(properties.system_name.as_ptr()).to_str().unwrap(),
-                "Meta Quest 2"
+                "Meta Quest 3"
             );
             assert_eq!(properties.vendor_id, 0);
             assert_eq!(properties.graphics_properties.max_layer_count, 0);
@@ -636,7 +968,7 @@ mod tests {
                 XR_ERROR_FORM_FACTOR_UNSUPPORTED
             );
 
-            let proc_name = CStr::from_bytes_with_nul(b"xrGetSystem\\0").unwrap();
+            let proc_name = CStr::from_bytes_with_nul(b"xrGetSystem\0").unwrap();
             let mut proc: PfnXrVoidFunction = None;
             assert_eq!(
                 xrGetInstanceProcAddr(instance, proc_name.as_ptr(), &mut proc),
@@ -709,8 +1041,10 @@ mod tests {
             );
 
             create = create_info();
+            let unknown_extension = std::ffi::CString::new("XR_UNKNOWN_graphics_extension").unwrap();
+            let extension_names = [unknown_extension.as_ptr()];
             create.enabled_extension_count = 1;
-            create.enabled_extension_names = 1usize as *const *const c_char;
+            create.enabled_extension_names = extension_names.as_ptr();
             assert_eq!(
                 xrCreateInstance(&create, &mut instance),
                 XR_ERROR_EXTENSION_NOT_PRESENT
