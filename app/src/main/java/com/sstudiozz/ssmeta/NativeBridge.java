@@ -176,6 +176,28 @@ public final class NativeBridge {
         try { return nativeGetHeadPitch(); } catch (Throwable t) { return 0f; }
     }
 
+    /** Apply a drag delta to the simulated two-axis mobile head pose. */
+    public static void applyTouchHeadSwipe(float dxPixels, float dyPixels, float degreesPerPixel) {
+        if (!libraryLoaded) return;
+        try { nativeApplyTouchHeadSwipe(dxPixels, dyPixels, degreesPerPixel); }
+        catch (Throwable t) { Logger.error(TAG, "applyTouchHeadSwipe failed", t); }
+    }
+
+    public static void resetTouchHeadPose() {
+        if (!libraryLoaded) return;
+        try { nativeResetTouchHeadPose(); } catch (Throwable t) { Logger.error(TAG, "resetTouchHeadPose failed", t); }
+    }
+
+    public static float getTouchHeadYaw() {
+        if (!libraryLoaded) return 0f;
+        try { return nativeGetTouchHeadYaw(); } catch (Throwable t) { return 0f; }
+    }
+
+    public static float getTouchHeadPitch() {
+        if (!libraryLoaded) return 0f;
+        try { return nativeGetTouchHeadPitch(); } catch (Throwable t) { return 0f; }
+    }
+
     public static void setMotionEnabled(boolean enabled) {
         if (!libraryLoaded) return;
         try { nativeSetMotionEnabled(enabled); } catch (Throwable t) { Logger.error(TAG, "setMotionEnabled failed", t); }
@@ -212,6 +234,10 @@ public final class NativeBridge {
     private static native void nativeRecalibrateMotion();
     private static native float nativeGetHeadYaw();
     private static native float nativeGetHeadPitch();
+    private static native void nativeApplyTouchHeadSwipe(float dxPixels, float dyPixels, float degreesPerPixel);
+    private static native void nativeResetTouchHeadPose();
+    private static native float nativeGetTouchHeadYaw();
+    private static native float nativeGetTouchHeadPitch();
     private static native void nativeSetMotionEnabled(boolean enabled);
     private static native String nativeInitLog();
 }
