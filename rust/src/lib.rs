@@ -7,6 +7,7 @@ pub mod meta;
 // `openxr_bridge` modules are excluded until their source files are implemented.
 pub mod openxr_abi;
 pub mod runtime;
+pub mod tracking;
 
 #[cfg(target_os = "android")]
 fn init_android_log() {
