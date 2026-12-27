@@ -2,7 +2,7 @@
 
 pub mod head_pose;
 
-use head_pose::HeadPose;
+use self::head_pose::HeadPose;
 use once_cell::sync::Lazy;
 use std::sync::Mutex;
 
