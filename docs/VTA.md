@@ -21,6 +21,12 @@ The Rust input subsystem contains normalized left/right stick state, button stat
 
 This input path is not yet connected to an OpenXR `xrLocateViews` / action-state implementation or an Android compositor. Position tracking, hand tracking, controller hardware emulation, and game-facing touch overlays remain unimplemented.
 
+## Touchscreen virtual head pose (new)
+
+A separate Rust tracking module, `tracking::head_pose`, now models orientation-only mobile head input. It stores yaw and pitch in degrees, applies touch-drag deltas, wraps yaw, clamps pitch to ±85°, supports recentering, and converts the result to a quaternion for the future OpenXR view-location path. Positive horizontal drag turns right; an upward drag looks up. The Android JNI bridge exposes apply/reset/read methods. The Graphics Test surface currently acts as a touchpad and displays the current yaw/pitch values; tapping the bottom readout recenters the pose.
+
+This is a prototype input path only: the pose is not yet consumed by `xrLocateViews` (which is not implemented), and the Graphics Test clear-only renderer does not visually rotate a 3D scene. The optional gyroscope path remains separate and is not used by this touchscreen mode. Unit tests cover swipe direction, pitch limits, yaw wrapping, recentering, and invalid inputs.
+
 ## OpenXR ABI subset
 
 The native library contains a limited OpenXR-shaped C ABI subset for loader negotiation, instance creation/destruction, system lookup, system properties, and procedure lookup. It intentionally reports no graphics limits or tracking capability through the C ABI.
