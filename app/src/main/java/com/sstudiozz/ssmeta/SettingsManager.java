@@ -16,6 +16,8 @@ public final class SettingsManager {
     private static final String KEY_KEEP_SCREEN_ON = "keep_screen_on";
     private static final String KEY_MOTION_INPUT_ENABLED = "motion_input_enabled";
     private static final String KEY_DEVICE_PROFILE = "virtual_device_profile";
+    private static final String KEY_DISPLAY_MODE = "display_mode";
+    private static final String KEY_RENDER_SCALE_PERCENT = "render_scale_percent";
 
     private SettingsManager() {}
 
@@ -118,6 +120,26 @@ public final class SettingsManager {
 
     public static String getDeviceProfile(Context context) {
         return prefs(context).getString(KEY_DEVICE_PROFILE, "quest3");
+    }
+
+    public static String getDisplayMode(Context context) {
+        String mode = prefs(context).getString(KEY_DISPLAY_MODE, "stereo");
+        return "mono".equals(mode) ? "mono" : "stereo";
+    }
+
+    public static void setDisplayMode(Context context, String mode) {
+        if (!"mono".equals(mode) && !"stereo".equals(mode)) return;
+        prefs(context).edit().putString(KEY_DISPLAY_MODE, mode).apply();
+        Logger.info("SettingsManager", "Display mode preference: " + mode);
+    }
+
+    public static int getRenderScalePercent(Context context) {
+        return Math.max(25, Math.min(100, prefs(context).getInt(KEY_RENDER_SCALE_PERCENT, 70)));
+    }
+
+    public static void setRenderScalePercent(Context context, int percent) {
+        percent = Math.max(25, Math.min(100, percent));
+        prefs(context).edit().putInt(KEY_RENDER_SCALE_PERCENT, percent).apply();
     }
 
     public static void setDeviceProfile(Context context, String profileId) {
