@@ -1,5 +1,6 @@
 package com.sstudiozz.ssmeta;
 
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
@@ -13,16 +14,29 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 
 /**
- * On-device graphics smoke test. Tries Vulkan presentation first and falls
- * back to an EGL/OpenGL ES 3 window surface if Vulkan is unavailable.
+ * Android GPU presentation smoke test.
+ *
+ * The SurfaceView buffer is allocated at the selected render scale. Android's
+ * compositor scales that lower-resolution buffer to the view's physical size.
+ * This reduces the dimensions of the actual Vulkan swapchain / EGL window
+ * buffer; it is not merely a smaller viewport inside a full-size buffer.
  */
-public final class GraphicsActivity extends AppCompatActivity implements SurfaceHolder.Callback {
+public final class GraphicsActivity extends AppCompatActivity
+        implements SurfaceHolder.Callback, SharedPreferences.OnSharedPreferenceChangeListener {
+
+    private static final String PREFS_NAME = "ssmeta_settings";
+    private static final String KEY_RENDER_SCALE = "render_scale_percent";
 
     private final HandlerThread renderThread = new HandlerThread("SS_META-GPU");
     private Handler renderHandler;
     private TextView status;
+    private SurfaceView surfaceView;
+    private SurfaceHolder surfaceHolder;
     private volatile boolean rendering;
-    private boolean surfaceAvailable;
+    private volatile boolean surfaceAvailable;
+    private int requestedBufferWidth;
+    private int requestedBufferHeight;
+    private int renderScalePercent = 70;
 
     private final Runnable renderLoop = new Runnable() {
         @Override public void run() {
@@ -42,14 +56,19 @@ public final class GraphicsActivity extends AppCompatActivity implements Surface
         getWindow().setStatusBarColor(Color.rgb(8, 12, 20));
         getWindow().setNavigationBarColor(Color.rgb(8, 12, 20));
 
+        renderScalePercent = SettingsManager.getRenderScalePercent(this);
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .registerOnSharedPreferenceChangeListener(this);
+
         renderThread.start();
         renderHandler = new Handler(renderThread.getLooper());
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(8, 12, 20));
 
-        SurfaceView surfaceView = new SurfaceView(this);
-        surfaceView.getHolder().addCallback(this);
+        surfaceView = new SurfaceView(this);
+        surfaceHolder = surfaceView.getHolder();
+        surfaceHolder.addCallback(this);
         root.addView(surfaceView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
@@ -71,23 +90,64 @@ public final class GraphicsActivity extends AppCompatActivity implements Surface
 
     @Override public void surfaceCreated(SurfaceHolder holder) {
         surfaceAvailable = true;
-        attachAndStart(holder);
+        surfaceView.post(() -> applyRenderScale(holder));
     }
 
-    private void attachAndStart(SurfaceHolder holder) {
+    /**
+     * SurfaceView's buffer dimensions are the real render dimensions. The
+     * Android compositor upscales the buffer to the unchanged on-screen view.
+     */
+    private void applyRenderScale(SurfaceHolder holder) {
+        if (!surfaceAvailable || isFinishing()) return;
+        int viewWidth = surfaceView.getWidth();
+        int viewHeight = surfaceView.getHeight();
+        if (viewWidth <= 0 || viewHeight <= 0) return;
+
+        int targetWidth = Math.max(1, Math.round(viewWidth * renderScalePercent / 100f));
+        int targetHeight = Math.max(1, Math.round(viewHeight * renderScalePercent / 100f));
+        requestedBufferWidth = targetWidth;
+        requestedBufferHeight = targetHeight;
+
+        android.graphics.Rect current = holder.getSurfaceFrame();
+        if (current.width() != targetWidth || current.height() != targetHeight) {
+            rendering = false;
+            renderHandler.post(() -> {
+                renderHandler.removeCallbacks(renderLoop);
+                NativeBridge.detachGraphicsSurface();
+            });
+            holder.setFixedSize(targetWidth, targetHeight);
+            runOnUiThread(() -> status.setText(
+                    "Allocating " + renderScalePercent + "% render buffer (" +
+                    targetWidth + " × " + targetHeight + ")…"));
+        } else {
+            attachAndStart(holder, targetWidth, targetHeight);
+        }
+    }
+
+    private void attachAndStart(SurfaceHolder holder, int width, int height) {
         renderHandler.post(() -> {
             rendering = false;
             renderHandler.removeCallbacks(renderLoop);
             NativeBridge.detachGraphicsSurface();
             String result = NativeBridge.attachGraphicsSurface(holder.getSurface(), true);
-            runOnUiThread(() -> status.setText(result));
+            String display = result + "\nRender buffer: " + width + " × " + height +
+                    " (" + renderScalePercent + "%; Android compositor upscales to display)";
+            runOnUiThread(() -> status.setText(display));
             rendering = result.startsWith("ready:");
             if (rendering) renderHandler.post(renderLoop);
         });
     }
 
-    @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
-        if (surfaceAvailable && width > 0 && height > 0) attachAndStart(holder);
+    @Override public void surfaceChanged(
+            SurfaceHolder holder, int format, int width, int height) {
+        if (!surfaceAvailable || width <= 0 || height <= 0) return;
+        if (requestedBufferWidth == 0 || requestedBufferHeight == 0) {
+            applyRenderScale(holder);
+            return;
+        }
+        if (width == requestedBufferWidth && height == requestedBufferHeight) {
+            attachAndStart(holder, width, height);
+        }
     }
 
     @Override public void surfaceDestroyed(SurfaceHolder holder) {
@@ -97,6 +157,13 @@ public final class GraphicsActivity extends AppCompatActivity implements Surface
             renderHandler.removeCallbacks(renderLoop);
             NativeBridge.detachGraphicsSurface();
         });
+    }
+
+    @Override public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
+        if (KEY_RENDER_SCALE.equals(key)) {
+            renderScalePercent = SettingsManager.getRenderScalePercent(this);
+            if (surfaceView != null) surfaceView.post(() -> applyRenderScale(surfaceHolder));
+        }
     }
 
     @Override protected void onPause() {
@@ -111,6 +178,8 @@ public final class GraphicsActivity extends AppCompatActivity implements Surface
     }
 
     @Override protected void onDestroy() {
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .unregisterOnSharedPreferenceChangeListener(this);
         rendering = false;
         renderThread.quitSafely();
         super.onDestroy();
