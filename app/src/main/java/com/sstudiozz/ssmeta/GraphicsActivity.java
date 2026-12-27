@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.widget.FrameLayout;
@@ -30,6 +31,9 @@ public final class GraphicsActivity extends AppCompatActivity
     private final HandlerThread renderThread = new HandlerThread("SS_META-GPU");
     private Handler renderHandler;
     private TextView status;
+    private TextView headPoseStatus;
+    private float lastTouchX;
+    private float lastTouchY;
     private SurfaceView surfaceView;
     private SurfaceHolder surfaceHolder;
     private volatile boolean rendering;
@@ -69,6 +73,27 @@ public final class GraphicsActivity extends AppCompatActivity
         surfaceView = new SurfaceView(this);
         surfaceHolder = surfaceView.getHolder();
         surfaceHolder.addCallback(this);
+        surfaceView.setOnTouchListener((view, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    lastTouchX = event.getX();
+                    lastTouchY = event.getY();
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    float dx = event.getX() - lastTouchX;
+                    float dy = event.getY() - lastTouchY;
+                    lastTouchX = event.getX();
+                    lastTouchY = event.getY();
+                    NativeBridge.applyTouchHeadSwipe(dx, dy, 0.18f);
+                    updateHeadPoseLabel();
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    return true;
+                default:
+                    return true;
+            }
+        });
         root.addView(surfaceView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
@@ -85,7 +110,32 @@ public final class GraphicsActivity extends AppCompatActivity
                 Gravity.TOP);
         root.addView(status, statusParams);
 
+        headPoseStatus = new TextView(this);
+        headPoseStatus.setTextColor(Color.WHITE);
+        headPoseStatus.setTextSize(13f);
+        headPoseStatus.setPadding(18, 14, 18, 14);
+        headPoseStatus.setBackgroundColor(0xB8000000);
+        headPoseStatus.setText("Swipe to turn virtual head · tap here to recenter");
+        headPoseStatus.setOnClickListener(v -> {
+            NativeBridge.resetTouchHeadPose();
+            updateHeadPoseLabel();
+        });
+        FrameLayout.LayoutParams headPoseParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM);
+        root.addView(headPoseStatus, headPoseParams);
+
         setContentView(root);
+    }
+
+    private void updateHeadPoseLabel() {
+        if (headPoseStatus == null) return;
+        headPoseStatus.setText(String.format(
+                java.util.Locale.US,
+                "Touch head pose · Yaw %.1f° · Pitch %.1f°   (tap to recenter)",
+                NativeBridge.getTouchHeadYaw(),
+                NativeBridge.getTouchHeadPitch()));
     }
 
     @Override public void surfaceCreated(SurfaceHolder holder) {
